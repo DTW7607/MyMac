@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="374" viewBox="0 0 1200 374" role="img" aria-labelledby="title desc">
+  <title id="title">MyMac</title>
+  <desc id="desc">蓝牙遥控示意图。MacBook 前的 iPhone 显示遥控器，Apple Watch 显示 Mac 状态。</desc>
+  <defs>
+    <linearGradient id="night" x2="1" y2="1">
+      <stop stop-color="#080f22"/><stop offset="1" stop-color="#151831"/>
+    </linearGradient>
+    <radialGradient id="sky" cx=".73" cy=".5" r=".61">
+      <stop stop-color="#347eff"/><stop offset=".5" stop-color="#233c85" stop-opacity=".65"/><stop offset="1" stop-color="#172f71" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="metal" x2=".27" y2="1">
+      <stop stop-color="#e7ebfc"/><stop offset=".22" stop-color="#737a8d"/><stop offset=".55" stop-color="#393d50"/><stop offset=".9" stop-color="#b1bacd"/><stop offset="1" stop-color="#4a5064"/>
+    </linearGradient>
+    <linearGradient id="edge">
+      <stop stop-color="#697183"/><stop offset=".06" stop-color="#ced6e2"/><stop offset=".5" stop-color="#8992a7"/><stop offset=".93" stop-color="#c6cfdd"/><stop offset="1" stop-color="#565e73"/>
+    </linearGradient>
+    <linearGradient id="sea" x2=".75" y2="1">
+      <stop stop-color="#060c51"/><stop offset=".4" stop-color="#124aff"/><stop offset=".79" stop-color="#49dcfd"/><stop offset="1" stop-color="#baffef"/>
+    </linearGradient>
+    <linearGradient id="wave" x1=".34" y1=".15" x2=".78" y2=".85">
+      <stop stop-color="#b9fff9"/><stop offset=".25" stop-color="#3399ff"/><stop offset=".62" stop-color="#1420ba"/><stop offset="1" stop-color="#060843"/>
+    </linearGradient>
+    <linearGradient id="light" x1=".63" y1=".05" x2=".32" y2=".95">
+      <stop stop-color="#46ffec"/><stop offset=".37" stop-color="#50acff"/><stop offset=".64" stop-color="#676aff"/><stop offset="1" stop-color="#e6b5ff"/>
+    </linearGradient>
+    <clipPath id="screen"><rect x="640" y="58" width="390" height="244" rx="10"/></clipPath>
+    <filter id="blur" x="-35%" y="-200%" width="170%" height="500%"><feGaussianBlur stdDeviation="10"/></filter>
+  </defs>
+  <g font-family="-apple-system, BlinkMacSystemFont, Helvetica Neue, Arial, sans-serif" fill="white">
+    <rect width="1200" height="374" rx="26" fill="url(#night)"/>
+    <rect width="1200" height="374" rx="26" fill="url(#sky)"/>
+    <g fill="none" stroke="#9bbdff" stroke-opacity=".1">
+      <circle cx="840" cy="188" r="268"/><circle cx="840" cy="188" r="322"/><circle cx="840" cy="188" r="376"/>
+    </g>
+    <g transform="translate(74 91)">
+      <path d="M0 4 L18 21 10 28V-2L18 5 0 22" fill="none" stroke="#80d9ff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="35" y="20" font-size="17" font-weight="600" letter-spacing="3.3" fill="#98ddff">BLUETOOTH LE</text>
+      <text x="-6" y="130" font-size="113" font-weight="700" letter-spacing="-6">MyMac</text>
+      <text y="189" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="25" font-weight="500" fill="#e1edff">用 iPhone 或 Apple Watch 遥控 Mac</text>
+    </g>
+    <!-- Mac -->
+    <ellipse cx="844" cy="325" rx="287" ry="14" fill="#00091d" opacity=".77" filter="url(#blur)"/>
+    <rect x="630" y="48" width="410" height="270" rx="19" fill="#070a10" stroke="url(#metal)" stroke-width="3"/>
+    <g clip-path="url(#screen)">
+      <rect x="640" y="58" width="390" height="244" fill="url(#sea)"/>
+      <path d="M605 18 C681 314 884 -98 1080 131 L1080 20Z" fill="url(#light)"/>
+      <path d="M607 190 C760 355 832 20 1080 66 V324 H607Z" fill="url(#wave)"/>
+      <path d="M598 261 C815 350 782 49 1088 106 V364 H598Z" fill="url(#light)"/>
+      <path d="M703 312 C885 265 846 87 1064 133 L1064 310Z" fill="url(#wave)"/>
+      <path d="M771 324 C922 277 917 160 1070 157 V338Z" fill="url(#sea)"/>
+      <path d="M807 57V66Q807 71 812 71H858Q863 71 863 66V57" fill="#070a10"/>
+    </g>
+    <path d="M579 310H1091V314Q1089 325 1066 325H604Q581 325 579 314Z" fill="url(#edge)"/>
+    <path d="M793 310H877Q875 315 869 315H801Q795 315 793 310" fill="#626b7f"/>
+    <!-- Apple Watch -->
+    <g transform="translate(555 200)">
+      <rect x="20" y="-19" width="81" height="161" rx="21" fill="#172139"/>
+      <rect x="115" y="31" width="9" height="26" rx="4" fill="url(#metal)"/>
+      <rect width="119" height="128" rx="35" fill="#06080f" stroke="url(#metal)" stroke-width="5"/>
+      <text x="17" y="29" font-size="13" font-weight="600" fill="#7cc4ff">MyMac</text>
+      <text x="75" y="29" font-size="12">9:41</text>
+      <rect x="11" y="38" width="97" height="71" rx="17" fill="#1b1f29"/>
+      <text x="20" y="59" font-size="13" font-weight="600">MacBook Air</text>
+      <path d="M21 70Q28 64 35 70 M24 73Q28 69 32 73 M27 76H29" stroke="white" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <text x="40" y="77" font-size="12">Studio</text>
+      <path d="M20 90H23L28 86V98L23 94H20Z M30 89Q34 92 30 95" fill="#64b9ff" stroke="#64b9ff"/>
+      <rect x="63" y="88" width="13" height="8" rx="2" stroke="#5aed96" fill="none"/>
+      <path d="M65 92H73" stroke="#5aed96" stroke-width="4"/>
+      <text x="35" y="96" font-size="11">37%</text><text x="80" y="96" font-size="11">82%</text>
+    </g>
+    <!-- iPhone remote -->
+    <g transform="translate(975 71)">
+      <rect x="-4" y="6" width="138" height="263" rx="32" fill="#03102b" opacity=".65" filter="url(#blur)"/>
+      <rect width="133" height="270" rx="31" fill="#040609" stroke="url(#metal)" stroke-width="3"/>
+      <rect x="6" y="6" width="121" height="258" rx="25" fill="#f2f3f8"/>
+      <rect x="47" y="10" width="39" height="11" rx="6" fill="#08090c"/>
+      <text x="66.5" y="39" font-size="12" text-anchor="middle" font-weight="600" fill="#111623">Remote</text>
+      <path d="M22 30L17 35 22 40" stroke="#1481ff" stroke-width="2" fill="none"/>
+      <rect x="14" y="51" width="105" height="105" rx="23"/>
+      <circle cx="66.5" cy="103.5" r="22" fill="#ecedf1"/>
+      <g fill="none" stroke="#080c14" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.8">
+        <path d="M61 68L66.5 62 72 68 M31 98L25 103.5 31 109 M102 98L108 103.5 102 109 M61 139L66.5 145 72 139"/>
+        <path d="M59 102V106H74V102"/>
+      </g>
+      <rect x="14" y="166" width="26" height="73" rx="13"/><rect x="93" y="166" width="26" height="73" rx="13"/>
+      <path d="M22 180H32 M27 175V185 M22 225H32 M101 180H111 M106 175V185 M101 225H111" stroke="#12151c" stroke-width="2.3" stroke-linecap="round"/>
+      <circle cx="27" cy="203" r="4" fill="#9296a2"/><path d="M101 201H104L108 197V209L104 205H101Z M110 200Q114 203 110 206" fill="#9296a2" stroke="#9296a2"/>
+      <circle cx="66.5" cy="185" r="19" fill="#090c14"/>
+      <path d="M58 178V192L68 185Z M70 178H73V192H70Z M75 178H78V192H75Z"/>
+      <rect x="47" y="211" width="39" height="27" rx="13"/>
+      <path d="M54 220H56V229H54Z M63 220L56 224.5 63 229Z M79 220H77V229H79Z M70 220L77 224.5 70 229Z" fill="#141720"/>
+      <rect x="45" y="255" width="43" height="3" rx="2" fill="#10131a"/>
+    </g>
+  </g>
+</svg>

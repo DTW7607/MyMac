@@ -103,19 +103,19 @@
         }
       }
     },
-    "About LazyRemote": {
+    "About MyMac": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "About LazyRemote"
+            "value": "About MyMac"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "关于 LazyRemote"
+            "value": "关于 MyMac"
           }
         }
       }
@@ -1072,19 +1072,19 @@
         }
       }
     },
-    "Connect a nearby iPhone or Apple Watch. Turn Bluetooth on and enable LazyRemote under Bluetooth.": {
+    "Connect a nearby iPhone or Apple Watch. Turn Bluetooth on and enable MyMac under Bluetooth.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connect a nearby iPhone or Apple Watch. Turn Bluetooth on and enable LazyRemote under Bluetooth."
+            "value": "Connect a nearby iPhone or Apple Watch. Turn Bluetooth on and enable MyMac under Bluetooth."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "用于连接附近的 iPhone 或 Apple Watch。打开蓝牙，并在“蓝牙”权限列表中启用 LazyRemote。"
+            "value": "用于连接附近的 iPhone 或 Apple Watch。打开蓝牙，并在“蓝牙”权限列表中启用 MyMac。"
           }
         }
       }
@@ -1446,19 +1446,19 @@
         }
       }
     },
-    "Create a shortcut in Shortcuts on your Mac, or authorize a local script in LazyRemote.": {
+    "Create a shortcut in Shortcuts on your Mac, or authorize a local script in MyMac.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Create a shortcut in Shortcuts on your Mac, or authorize a local script in LazyRemote."
+            "value": "Create a shortcut in Shortcuts on your Mac, or authorize a local script in MyMac."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在 Mac 的“快捷指令”中创建快捷指令，或在 LazyRemote 中授权本地脚本。"
+            "value": "在 Mac 的“快捷指令”中创建快捷指令，或在 MyMac 中授权本地脚本。"
           }
         }
       }
@@ -1599,19 +1599,19 @@
         }
       }
     },
-    "Enable the selected app under LazyRemote in Automation.": {
+    "Enable the selected app under MyMac in Automation.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enable the selected app under LazyRemote in Automation."
+            "value": "Enable the selected app under MyMac in Automation."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请在“自动化”中展开 LazyRemote，开启所选应用。"
+            "value": "请在“自动化”中展开 MyMac，开启所选应用。"
           }
         }
       }
@@ -1922,19 +1922,19 @@
         }
       }
     },
-    "Grant access to this copy of LazyRemote in System Settings → Privacy & Security. Check the app path if more than one copy is installed.": {
+    "Grant access to this copy of MyMac in System Settings → Privacy & Security. Check the app path if more than one copy is installed.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Grant access to this copy of LazyRemote in System Settings → Privacy & Security. Check the app path if more than one copy is installed."
+            "value": "Grant access to this copy of MyMac in System Settings → Privacy & Security. Check the app path if more than one copy is installed."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在“系统设置 → 隐私与安全性”中为当前版本的 LazyRemote 授权。安装了多个版本时，请核对下方应用路径。"
+            "value": "在“系统设置 → 隐私与安全性”中为当前版本的 MyMac 授权。安装了多个版本时，请核对下方应用路径。"
           }
         }
       }
@@ -2313,53 +2313,36 @@
         }
       }
     },
-    "LazyRemote": {
+    "MyMac": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "LazyRemote"
+            "value": "MyMac"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "LazyRemote"
+            "value": "MyMac"
           }
         }
       }
     },
-    "LazyRemote Dev": {
+    "MyMac Settings": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "LazyRemote Dev"
+            "value": "MyMac Settings"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "LazyRemote 开发版"
-          }
-        }
-      }
-    },
-    "LazyRemote Settings": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "LazyRemote Settings"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "LazyRemote 设置"
+            "value": "MyMac 设置"
           }
         }
       }
@@ -3129,19 +3112,19 @@
         }
       }
     },
-    "Only for scripts that control another app. Open that app, select it below and request access. macOS lists LazyRemote in Automation after a request.": {
+    "Only for scripts that control another app. Open that app, select it below and request access. macOS lists MyMac in Automation after a request.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only for scripts that control another app. Open that app, select it below and request access. macOS lists LazyRemote in Automation after a request."
+            "value": "Only for scripts that control another app. Open that app, select it below and request access. macOS lists MyMac in Automation after a request."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅控制其他应用的脚本需要。先打开目标应用，在下方选中它并请求授权。发起请求后，系统才会在“自动化”列表中显示 LazyRemote。"
+            "value": "仅控制其他应用的脚本需要。先打开目标应用，在下方选中它并请求授权。发起请求后，系统才会在“自动化”列表中显示 MyMac。"
           }
         }
       }
@@ -3197,70 +3180,70 @@
         }
       }
     },
-    "Open LazyRemote Dev on your iPhone or Apple Watch to pair.": {
+    "Open MyMac on your iPhone or Apple Watch to pair.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open LazyRemote Dev on your iPhone or Apple Watch to pair."
+            "value": "Open MyMac on your iPhone or Apple Watch to pair."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在 iPhone 或 Apple Watch 上打开 LazyRemote 开发版进行配对。"
+            "value": "在 iPhone 或 Apple Watch 上打开 MyMac进行配对。"
           }
         }
       }
     },
-    "Open LazyRemote Settings…": {
+    "Open MyMac Settings…": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open LazyRemote Settings…"
+            "value": "Open MyMac Settings…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开 LazyRemote 设置…"
+            "value": "打开 MyMac 设置…"
           }
         }
       }
     },
-    "Open LazyRemote to connect": {
+    "Open MyMac to connect": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open LazyRemote to connect"
+            "value": "Open MyMac to connect"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开 LazyRemote 以连接"
+            "value": "打开 MyMac 以连接"
           }
         }
       }
     },
-    "Open LazyRemote to pair first.": {
+    "Open MyMac to pair first.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open LazyRemote to pair first."
+            "value": "Open MyMac to pair first."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请先打开 LazyRemote 配对。"
+            "value": "请先打开 MyMac 配对。"
           }
         }
       }
@@ -3724,36 +3707,19 @@
         }
       }
     },
-    "Quit LazyRemote": {
+    "Quit MyMac": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quit LazyRemote"
+            "value": "Quit MyMac"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "退出 LazyRemote"
-          }
-        }
-      }
-    },
-    "Quit LazyRemote Dev": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quit LazyRemote Dev"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "退出 LazyRemote 开发版"
+            "value": "退出 MyMac"
           }
         }
       }
@@ -5356,19 +5322,19 @@
         }
       }
     },
-    "Update LazyRemote on both devices to use a secure connection.": {
+    "Update MyMac on both devices to use a secure connection.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Update LazyRemote on both devices to use a secure connection."
+            "value": "Update MyMac on both devices to use a secure connection."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请更新两台设备上的 LazyRemote 以建立安全连接。"
+            "value": "请更新两台设备上的 MyMac 以建立安全连接。"
           }
         }
       }

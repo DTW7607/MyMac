@@ -60,7 +60,7 @@ struct StatusWidgetView: View {
                 }.font(.caption).frame(maxWidth: .infinity, alignment: .leading)
                 #endif
             } else {
-                Label("Open LazyRemote to connect", systemImage: "desktopcomputer").font(.caption)
+                Label("Open MyMac to connect", systemImage: "desktopcomputer").font(.caption)
             }
         }
         #if os(iOS)

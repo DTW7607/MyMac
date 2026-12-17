@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct RemoteApp: App {
+struct MyMacApp: App {
     @State private var model = RemoteViewModel()
     @Environment(\.scenePhase) private var scenePhase
 

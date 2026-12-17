@@ -5,7 +5,7 @@ struct StatusMenu: View {
     @Bindable var model: ServerViewModel
 
     var body: some View {
-        Button("Open LazyRemote Settings…", systemImage: "gearshape") { model.openSettings() }
+        Button("Open MyMac Settings…", systemImage: "gearshape") { model.openSettings() }
             .keyboardShortcut(",")
         Button("Authorize Script…", systemImage: "terminal") { model.openSettings(authorize: true) }
             .disabled(!model.canAuthorize)
@@ -70,10 +70,10 @@ struct StatusMenu: View {
 
         Divider()
 
-        Button("About LazyRemote") {
+        Button("About MyMac") {
             model.showAbout()
         }
-        Button("Quit LazyRemote") {
+        Button("Quit MyMac") {
             NSApplication.shared.terminate(nil)
         }
         .keyboardShortcut("q")

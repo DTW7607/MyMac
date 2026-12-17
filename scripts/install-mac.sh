@@ -1,10 +1,10 @@
 #!/bin/zsh
-# Installs .build/release/LazyRemote.dmg into /Applications, relaunches it and verifies the binary hash.
+# Installs .build/release/MyMac.dmg into /Applications, relaunches it and verifies the binary hash.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-DMG=".build/release/LazyRemote.dmg"
-DEST="/Applications/LazyRemote.app"
+DMG=".build/release/MyMac.dmg"
+DEST="/Applications/MyMac.app"
 [[ -f "$DMG" ]] || { echo "Missing $DMG; run scripts/deploy-mac.sh"; exit 1; }
 
 MNT=$(mktemp -d)
@@ -12,13 +12,13 @@ cleanup() { hdiutil detach "$MNT" -quiet 2>/dev/null || true; rmdir "$MNT" 2>/de
 trap cleanup EXIT
 
 hdiutil attach "$DMG" -readonly -nobrowse -mountpoint "$MNT" -quiet
-SRC="$MNT/LazyRemote.app"
-[[ -d "$SRC" ]] || { echo "LazyRemote.app not found in DMG"; exit 1; }
+SRC="$MNT/MyMac.app"
+[[ -d "$SRC" ]] || { echo "MyMac.app not found in DMG"; exit 1; }
 
-if pgrep -x LazyRemote >/dev/null; then
-  osascript -e 'tell application "LazyRemote" to quit' || true
-  for _ in {1..20}; do pgrep -x LazyRemote >/dev/null || break; sleep 0.5; done
-  pkill -x LazyRemote 2>/dev/null || true
+if pgrep -x MyMac >/dev/null; then
+  osascript -e 'tell application "MyMac" to quit' || true
+  for _ in {1..20}; do pgrep -x MyMac >/dev/null || break; sleep 0.5; done
+  pkill -x MyMac 2>/dev/null || true
   sleep 1
 fi
 

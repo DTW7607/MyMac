@@ -11,13 +11,13 @@ private final class MenuDelegate: NSObject, NSApplicationDelegate {
 }
 
 @main
-struct MacRemoteApp: App {
+struct MyMacApp: App {
     @NSApplicationDelegateAdaptor(MenuDelegate.self) private var delegate
     private var model: ServerViewModel { delegate.model }
 
     var body: some Scene {
         #if DEBUG && LAZY_DEVELOPMENT_PAIRING
-        Window("LazyRemote Dev", id: "dev-pairing") {
+        Window("MyMac", id: "dev-pairing") {
             DevelopmentPairing(model: model)
         }
         .windowResizability(.contentSize)
@@ -27,7 +27,7 @@ struct MacRemoteApp: App {
         } label: {
             #if DEBUG && LAZY_DEVELOPMENT_PAIRING
             Image(systemName: "macbook.and.iphone")
-                .accessibilityLabel("LazyRemote Dev")
+                .accessibilityLabel("MyMac")
             #else
             model.icon
                 .opacity(model.isEnabled ? 1 : 0.4)
@@ -53,7 +53,7 @@ private struct DevelopmentPairing: View {
             Text(model.clientText).foregroundStyle(.secondary)
             Divider()
             if model.pendingDevices.isEmpty && model.approvedDevices.isEmpty {
-                Text("Open LazyRemote Dev on your iPhone or Apple Watch to pair.")
+                Text("Open MyMac on your iPhone or Apple Watch to pair.")
                     .fixedSize(horizontal: false, vertical: true)
             }
             ForEach(model.pendingDevices) { device in
@@ -85,7 +85,7 @@ private struct DevelopmentPairing: View {
                 Button("Permissions…") { model.permissions.show() }
                 Button("Settings…") { model.openSettings() }
                 Spacer()
-                Button("Quit LazyRemote Dev") { NSApp.terminate(nil) }
+                Button("Quit MyMac") { NSApp.terminate(nil) }
             }
         }
         .padding(22)

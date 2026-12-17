@@ -43,7 +43,7 @@ struct ShortcutGrid: View {
                         ProgressView("Waiting for Mac…").padding(.top, 60)
                     } else if error == nil {
                         ContentUnavailableView("Shortcuts", systemImage: "square.stack.3d.up.fill",
-                            description: Text("Create a shortcut in Shortcuts on your Mac, or authorize a local script in LazyRemote."))
+                            description: Text("Create a shortcut in Shortcuts on your Mac, or authorize a local script in MyMac."))
                     }
                 } else if items.isEmpty {
                     ContentUnavailableView.search(text: query)

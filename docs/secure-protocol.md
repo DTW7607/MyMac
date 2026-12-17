@@ -1,4 +1,6 @@
-# LazyRemote Secure Protocol v2
+# MyMac Secure Protocol v2
+
+The original `LazyRemote` handshake and key derivation labels are part of the wire protocol. Keep them unchanged across app renames.
 
 Canonical specification of the current implementation, not a claim of independent
 security certification or completed hardware validation. The wire formats are

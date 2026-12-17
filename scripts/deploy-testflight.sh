@@ -6,9 +6,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 OUT=".build/testflight"
-ARCHIVE="$OUT/LazyRemote.xcarchive"
+ARCHIVE="$OUT/MyMac.xcarchive"
 OPTIONS="$OUT/ExportOptions.plist"
-TEAM=$(grep -m1 'DEVELOPMENT_TEAM' project.yml | sed -E 's/.*: *"?([A-Z0-9]+)"?.*/\1/')
+TEAM=$(awk '/^LAZY_TEAM *=/ { print $3; exit }' Config/Signing.xcconfig)
 
 rm -rf "$OUT" && mkdir -p "$OUT"
 cat > "$OPTIONS" <<PLIST
@@ -23,11 +23,11 @@ cat > "$OPTIONS" <<PLIST
 PLIST
 
 xcodegen generate
-xcodebuild -project MacRemote.xcodeproj -scheme RemoteDPad -configuration Release \
+xcodebuild -project MyMac.xcodeproj -scheme MyMac-iOS -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$ARCHIVE" -allowProvisioningUpdates -quiet archive
 xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportOptionsPlist "$OPTIONS" \
   -exportPath "$OUT/export" -allowProvisioningUpdates
 
 VERSION=$(grep -m1 'CFBundleShortVersionString' project.yml | sed -E 's/.*"(.*)".*/\1/')
 BUILD=$(grep -m1 'CFBundleVersion' project.yml | sed -E 's/.*"(.*)".*/\1/')
-echo "Uploaded LazyRemote $VERSION ($BUILD) to App Store Connect. It appears in TestFlight after processing."
+echo "Uploaded MyMac $VERSION ($BUILD) to App Store Connect. It appears in TestFlight after processing."

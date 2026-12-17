@@ -12,6 +12,7 @@ animations/
 
 # generated from project.yml by xcodegen
 MacRemote.xcodeproj/
+MyMac.xcodeproj/
 iOSApp/Info.plist
 macApp/Info.plist
 

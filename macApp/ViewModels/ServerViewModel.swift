@@ -17,7 +17,7 @@ final class ServerViewModel {
     func openSettings(authorize: Bool = false) {
         if settingsWindow == nil {
             let window = NSWindow(contentViewController: NSHostingController(rootView: ControlSettings(model: self)))
-            window.title = String(localized: "LazyRemote Settings")
+            window.title = String(localized: "MyMac Settings")
             window.styleMask = [.titled, .closable, .miniaturizable]
             window.isReleasedWhenClosed = false
             window.setFrameAutosaveName("LazyRemoteSettings")

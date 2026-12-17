@@ -24,7 +24,7 @@ struct AutomationAccess: View {
                     Spacer()
                     Button("Open Settings") { center.open("Privacy_Automation") }
                 }
-                Text("Only for scripts that control another app. Open that app, select it below and request access. macOS lists LazyRemote in Automation after a request.")
+                Text("Only for scripts that control another app. Open that app, select it below and request access. macOS lists MyMac in Automation after a request.")
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 HStack {
                     Picker("Target App", selection: $selection) {
@@ -38,7 +38,7 @@ struct AutomationAccess: View {
                 }
                 if checking { Text("Waiting for permission from macOS…").foregroundStyle(.secondary) }
                 else if status == OSStatus(errAEEventNotPermitted) {
-                    Text("Enable the selected app under LazyRemote in Automation.").foregroundStyle(.orange)
+                    Text("Enable the selected app under MyMac in Automation.").foregroundStyle(.orange)
                 } else if let status, status != OSStatus(noErr), status != OSStatus(errAEEventWouldRequireUserConsent) {
                     Text("Open the target app and retry. System error \(Int(status)).").foregroundStyle(.orange)
                 }

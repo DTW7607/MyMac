@@ -211,7 +211,7 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
     private static let lastPeripheralKey = "lastPeripheral"
     private static let maximumFrames = 2048
     private static let maximumBytes = 64 * 1024
-    private static let updateRequired = "Update LazyRemote on both devices to use a secure connection."
+    private static let updateRequired = "Update MyMac on both devices to use a secure connection."
 
     #if os(iOS)
     @MainActor
@@ -617,7 +617,7 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
         guard isRunning, stage == .idle, let manager, manager.state == .poweredOn else { return }
         let saved = defaults.string(forKey: Self.lastPeripheralKey).flatMap(UUID.init(uuidString:))
         if background {
-            guard let saved else { fail("Open LazyRemote to pair first."); return }
+            guard let saved else { fail("Open MyMac to pair first."); return }
             do {
                 #if os(watchOS)
                 guard try trust.peer(for: saved) != nil else { throw SecureError.identityChanged }

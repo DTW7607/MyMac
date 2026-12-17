@@ -2,5 +2,5 @@ LAZY_TEAM = ZRG87YTBFL
 LAZY_APP_ID = com.altay.lazyremote
 LAZY_MAC_ID = com.altay.macremote
 LAZY_STATUS_GROUP = group.$(LAZY_APP_ID).status
-LAZY_DISPLAY_NAME = LazyRemote
+LAZY_DISPLAY_NAME = MyMac
 LAZY_ISOLATED_BUILD = NO

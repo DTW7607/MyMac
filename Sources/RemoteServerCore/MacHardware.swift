@@ -250,7 +250,7 @@ enum MacHardware {
             default: info.security = "secured"
             }
             if let device = card.interfaceName,
-               let store = SCDynamicStoreCreate(nil, "LazyRemote" as CFString, nil, nil),
+               let store = SCDynamicStoreCreate(nil, "MyMac" as CFString, nil, nil),
                let state = SCDynamicStoreCopyMultiple(store, nil,
                     ["State:/Network/Service/[^/]+/IPv4", "State:/Network/Service/[^/]+/DNS"] as CFArray)
                     as? [String: [String: Any]] {

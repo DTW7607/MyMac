@@ -103,7 +103,7 @@ struct RootView: View {
             }
             .listStyle(.insetGrouped)
             .overlay { if groups.isEmpty { ContentUnavailableView.search(text: query) } }
-            .navigationTitle("Settings")
+            .navigationTitle("MyMac")
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, prompt: "Search")
             .navigationDestination(for: SettingsItem.self) { item in

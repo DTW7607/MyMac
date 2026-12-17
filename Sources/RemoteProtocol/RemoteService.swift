@@ -25,5 +25,5 @@ public enum RemoteService {
     public static var networkDetails: CBUUID { CBUUID(string: "60CFD98E-F10D-4ECF-895F-F45C9F70556B") }
     public static var profileScan: CBUUID { CBUUID(string: "9586D9DC-F22F-49C0-A653-231F66B2474B") }
 
-    public static let defaultName = isolated ? "LazyRemote Dev" : "LazyRemote"
+    public static let defaultName = "MyMac"
 }

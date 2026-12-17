@@ -3,7 +3,7 @@ import RemoteClientCore
 import SwiftUI
 
 @main
-struct LazyWatch: App {
+struct MyMacApp: App {
     @Environment(\.scenePhase) private var phase
     private let remote = SystemController.shared
 
@@ -73,7 +73,7 @@ struct WatchPanel: View {
                 Button("Reconnect") { remote.reconnect() }.disabled(remote.adjustingVolume)
                 Button("Forget Mac", role: .destructive) { forgetting = true }.disabled(remote.adjustingVolume)
             }
-            .navigationTitle("LazyRemote")
+            .navigationTitle("MyMac")
             .disabled(remote.busy && !remote.adjustingVolume)
             .confirmationDialog("Forget Mac?", isPresented: $forgetting) {
                 Button("Forget Mac", role: .destructive) { remote.client.forgetMac() }

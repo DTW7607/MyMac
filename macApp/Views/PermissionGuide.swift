@@ -94,7 +94,7 @@ private struct PermissionGuide: View {
     var body: some View {
         Form {
             Section {
-                Text("Grant access to this copy of LazyRemote in System Settings → Privacy & Security. Check the app path if more than one copy is installed.")
+                Text("Grant access to this copy of MyMac in System Settings → Privacy & Security. Check the app path if more than one copy is installed.")
                 HStack {
                     Text(Bundle.main.bundlePath).font(.caption).foregroundStyle(.secondary)
                         .textSelection(.enabled).lineLimit(2).truncationMode(.middle)
@@ -104,7 +104,7 @@ private struct PermissionGuide: View {
             }
             Section {
                 row("Bluetooth", "antenna.radiowaves.left.and.right",
-                    "Connect a nearby iPhone or Apple Watch. Turn Bluetooth on and enable LazyRemote under Bluetooth.",
+                    "Connect a nearby iPhone or Apple Watch. Turn Bluetooth on and enable MyMac under Bluetooth.",
                     center.bluetooth == .allowedAlways, restricted: center.bluetooth == .restricted) {
                     center.open("Privacy_Bluetooth")
                 }

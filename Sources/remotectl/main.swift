@@ -45,7 +45,7 @@ func requireAccessibility() {
     print("""
     This process cannot post key events yet.
 
-    Allow MacRemote in System Settings → Privacy & Security → Accessibility,
+    Allow MyMac in System Settings → Privacy & Security → Accessibility,
     then run this again.
     """)
     KeyInjector.requestTrust()
@@ -61,7 +61,7 @@ func requireBundledApp() {
     every key press it posts. Use the bundled app instead:
 
       ./scripts/make-app.sh
-      ./.build/MacRemote.app/Contents/MacOS/MacRemote \(arguments.joined(separator: " "))
+      ./.build/MyMac.app/Contents/MacOS/MyMac \(arguments.joined(separator: " "))
     """)
     exit(1)
 }

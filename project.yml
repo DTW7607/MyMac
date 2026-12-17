@@ -1,4 +1,4 @@
-name: MacRemote
+name: MyMac
 options:
   bundleIdPrefix: com.altay
   deploymentTarget:
@@ -12,12 +12,13 @@ configFiles:
   Release: Config/Signing.xcconfig
 
 packages:
-  MacbookRemote:
+  MyMac:
     path: .
 
 targets:
-  RemoteDPad:
+  MyMac-iOS:
     type: application
+    productName: MyMac
     platform: iOS
     scheme: {}
     sources:
@@ -47,6 +48,7 @@ targets:
       base:
         CODE_SIGN_ENTITLEMENTS: Config/Status.entitlements
         PRODUCT_BUNDLE_IDENTIFIER: $(LAZY_APP_ID)
+        PRODUCT_NAME: MyMac
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: $(LAZY_TEAM)
@@ -54,15 +56,16 @@ targets:
         SWIFT_VERSION: "6.0"
     dependencies:
       - target: PhoneStatus
-      - target: LazyWatch
+      - target: MyMac-watchOS
         embed: true
-      - package: MacbookRemote
+      - package: MyMac
         product: RemoteProtocol
-      - package: MacbookRemote
+      - package: MyMac
         product: RemoteClientCore
 
-  MacRemote:
+  MyMac-macOS:
     type: application
+    productName: MyMac
     platform: macOS
     scheme: {}
     sources:
@@ -87,7 +90,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(LAZY_MAC_ID)
-        PRODUCT_NAME: LazyRemote
+        PRODUCT_NAME: MyMac
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: $(LAZY_TEAM)
@@ -98,13 +101,14 @@ targets:
         CODE_SIGN_ENTITLEMENTS: Config/Mac.entitlements
         SWIFT_VERSION: "6.0"
     dependencies:
-      - package: MacbookRemote
+      - package: MyMac
         product: RemoteProtocol
-      - package: MacbookRemote
+      - package: MyMac
         product: RemoteServerCore
 
-  LazyWatch:
+  MyMac-watchOS:
     type: application
+    productName: MyMac
     platform: watchOS
     scheme: {}
     sources:
@@ -129,15 +133,16 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(LAZY_APP_ID).watchkitapp
+        PRODUCT_NAME: MyMac
         CODE_SIGN_ENTITLEMENTS: Config/Status.entitlements
         DEVELOPMENT_TEAM: $(LAZY_TEAM)
         SWIFT_VERSION: "6.0"
         SKIP_INSTALL: YES
     dependencies:
       - target: WatchStatus
-      - package: MacbookRemote
+      - package: MyMac
         product: RemoteProtocol
-      - package: MacbookRemote
+      - package: MyMac
         product: RemoteClientCore
 
   PhoneStatus:
@@ -166,7 +171,7 @@ targets:
         SWIFT_VERSION: "6.0"
         SKIP_INSTALL: YES
     dependencies:
-      - package: MacbookRemote
+      - package: MyMac
         product: RemoteProtocol
 
   WatchStatus:
@@ -194,5 +199,5 @@ targets:
         SWIFT_VERSION: "6.0"
         SKIP_INSTALL: YES
     dependencies:
-      - package: MacbookRemote
+      - package: MyMac
         product: RemoteProtocol

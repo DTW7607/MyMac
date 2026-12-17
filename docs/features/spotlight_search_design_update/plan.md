@@ -35,6 +35,8 @@ No wire change; `docs/secure-protocol.md` untouched. `Command.spotlight` already
 
 ## Steps
 
+- [x] Follow the updated phone requirement for adaptive material and text colors at both entry points.
+
 - [x] Add a magnifier `Shape` with stroke parameters (header 1.7/1.9, pill 1.6/1.8)
 - [x] Replace the header icon: `#0A84FF`, explicit 50% opacity when disconnected
 - [x] Build `SpotlightOverlay` (own query and `@FocusState`), presented from `RootView`; blur content 14, hide FAB

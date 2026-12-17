@@ -5,6 +5,10 @@ public enum SecureMessage: Sendable, Equatable {
     case pointer(PointerEvent)
     case text(id: UInt64, value: String)
     case name(String)
+    case identify(ControlIdentity)
+    case request(id: UInt64, action: MacAction)
+    case result(id: UInt64, value: MacResult)
+    case snapshot(MacSnapshot)
     case pending
     case approved
     case revoked
@@ -22,6 +26,18 @@ public enum SecureMessage: Sendable, Equatable {
 
     public func encoded() throws -> Data {
         switch self {
+        case .identify(let identity):
+            try identity.validate()
+            return try Self.encodePayload(14, identity)
+        case .request(let id, let action):
+            guard id != 0 else { throw SecureWireError.malformed }
+            try action.validate()
+            return try Self.encodePayload(15, action, id: id)
+        case .result(let id, let result):
+            guard id != 0 else { throw SecureWireError.malformed }
+            return try Self.encodePayload(16, result, id: id)
+        case .snapshot(let state):
+            return try Self.encodePayload(17, state)
         case .key(let event):
             return Data([1]) + event.encoded
         case .pointer(let event):
@@ -62,6 +78,23 @@ public enum SecureMessage: Sendable, Equatable {
         guard let tag = bytes.first else { throw SecureWireError.malformed }
         let payload = Data(bytes.dropFirst())
         switch tag {
+        case 14:
+            let identity: ControlIdentity = try Self.decodePayload(payload)
+            try identity.validate()
+            self = .identify(identity)
+        case 15, 16:
+            guard bytes.count > 9 else { throw SecureWireError.malformed }
+            let id = Self.decodeID(bytes[1..<9])
+            guard id != 0 else { throw SecureWireError.malformed }
+            if tag == 15 {
+                let action: MacAction = try Self.decodePayload(Data(bytes[9...]))
+                try action.validate()
+                self = .request(id: id, action: action)
+            } else {
+                self = .result(id: id, value: try Self.decodePayload(Data(bytes[9...])))
+            }
+        case 17:
+            self = .snapshot(try Self.decodePayload(payload))
         case 1:
             guard bytes.count == 3, bytes[2] <= 1, let event = KeyEvent(wire: payload)
             else { throw SecureWireError.malformed }
@@ -122,7 +155,7 @@ public enum SecureMessage: Sendable, Equatable {
         }
     }
 
-    private static func encodeID(_ id: UInt64) -> Data {
+    static func encodeID(_ id: UInt64) -> Data {
         Data(stride(from: 56, through: 0, by: -8).map { UInt8(truncatingIfNeeded: id >> $0) })
     }
 

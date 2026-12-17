@@ -6,10 +6,10 @@ set -e
 cd "$(dirname "$0")/.."
 swift build
 
-APP=".build/MacRemote.app"
+APP=".build/MyMac.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
-cp .build/debug/remotectl "$APP/Contents/MacOS/MacRemote"
+cp .build/debug/remotectl "$APP/Contents/MacOS/MyMac"
 
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -19,9 +19,9 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 	<key>CFBundleIdentifier</key>
 	<string>com.altay.macremote</string>
 	<key>CFBundleName</key>
-	<string>MacRemote</string>
+	<string>MyMac</string>
 	<key>CFBundleExecutable</key>
-	<string>MacRemote</string>
+	<string>MyMac</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -36,4 +36,4 @@ PLIST
 
 codesign --force --sign - --identifier com.altay.macremote "$APP"
 echo "built $APP"
-echo "run: $APP/Contents/MacOS/MacRemote keytest MID --delay 3"
+echo "run: $APP/Contents/MacOS/MyMac keytest MID --delay 3"

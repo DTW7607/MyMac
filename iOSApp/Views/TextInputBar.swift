@@ -1,57 +1,109 @@
+import RemoteProtocol
 import SwiftUI
 
-/// Compose row of the Keyboard overlay: Close, field, Send. Stays in the hierarchy (hidden) when
-/// unfocused so the field always resigns through its own path and never leaves stale text state.
-struct TextInputBar: View {
+struct KeyboardSurface: View {
     let model: RemoteViewModel
-    @Binding var isFocused: Bool
-    var insets = EdgeInsets(top: 12, leading: 20, bottom: 12, trailing: 20)
-
-    @State private var hasText = false
-
-    private static let accent = Color(red: 10 / 255, green: 132 / 255, blue: 1)
+    @Environment(\.verticalSizeClass) private var sizeClass
+    @State private var focused = false
+    @State private var composing = false
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 10) {
-            Button { isFocused = false } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 44, height: 44)
-                    .background(Color(red: 58 / 255, green: 58 / 255, blue: 60 / 255).opacity(0.92), in: Circle())
+        VStack(spacing: 0) {
+            GeometryReader { space in
+                if space.size.height > 85 {
+                    VStack(spacing: 10) {
+                        if space.size.height > 158 {
+                            Image(systemName: "laptopcomputer")
+                                .font(.system(size: 55, weight: .medium))
+                                .foregroundStyle(.blue.gradient)
+                                .accessibilityHidden(true)
+                        }
+                        Text(model.statusText)
+                            .font(.title3.weight(.semibold))
+                            .lineLimit(1).truncationMode(.middle)
+                        if model.isConnected {
+                            Text("Text appears on your Mac as you type.")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.horizontal, 20)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
             }
-            .accessibilityLabel("Close")
+            .contentShape(Rectangle())
+            .onTapGesture { focused = false }
 
-            LiveTextField(model: model, isFocused: $isFocused, hasText: $hasText)
-                .padding(.horizontal, 16)
-                .frame(minHeight: 44)
-                .background(
-                    Color(red: 44 / 255, green: 44 / 255, blue: 46 / 255),
-                    in: RoundedRectangle(cornerRadius: 22, style: .continuous)
-                )
-                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(0.18), lineWidth: 0.5))
-                .shadow(color: .black.opacity(0.4), radius: 15, y: 10)
-
-            Button(action: model.sendText) {
-                Image(systemName: "arrow.up")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 44, height: 44)
-                    .background(
-                        Circle().fill(hasText && model.isConnected
-                            ? Self.accent : Color(red: 58 / 255, green: 58 / 255, blue: 60 / 255))
-                    )
+            let compact = sizeClass == .compact
+            let layout = compact ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+            layout {
+                HStack(spacing: 8) {
+                    LiveTextField(model: model, isFocused: $focused, composing: $composing)
+                        .frame(minHeight: 48)
+                        .privacySensitive()
+                    Button(action: model.sendText) {
+                        Image(systemName: "return")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 36, height: 36)
+                            .background(.blue.gradient, in: Circle())
+                            .frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel("Return")
+                    .disabled(composing)
+                }
+                .padding(.leading, 18)
+                .padding(.trailing, 8)
+                .padding(.vertical, 5)
+                if compact {
+                    Rectangle().fill(Color(uiColor: .separator)).frame(width: 0.5, height: 28)
+                } else {
+                    Divider().padding(.horizontal, 16)
+                }
+                HStack(spacing: 0) {
+                    arrow(.left, "arrow.left", "Left")
+                    arrow(.up, "arrow.up", "Up")
+                    arrow(.down, "arrow.down", "Down")
+                    arrow(.right, "arrow.right", "Right")
+                }
+                .frame(width: compact ? 192 : nil)
+                .padding(.horizontal, 6)
+                .disabled(composing)
             }
-            .accessibilityLabel("Send")
+            .buttonStyle(.plain)
             .disabled(!model.isConnected)
+            .background(Color(uiColor: .secondarySystemGroupedBackground),
+                        in: RoundedRectangle(cornerRadius: 25, style: .continuous))
+            .frame(maxWidth: 560)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 12)
         }
-        // The scrim is always dark, so the row is too.
-        .environment(\.colorScheme, .dark)
-        .padding(insets)
-        .opacity(isFocused ? 1 : 0)
-        .allowsHitTesting(isFocused)
-        .accessibilityHidden(!isFocused)
-        .animation(.easeOut(duration: 0.2), value: isFocused)
+        .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    focused.toggle()
+                } label: {
+                    Image(systemName: focused ? "keyboard.chevron.compact.down" : "keyboard")
+                }
+                .accessibilityLabel(focused ? Text("Hide Keyboard") : Text("Show Keyboard"))
+                .disabled(!model.isConnected)
+            }
+        }
+        .onAppear { focused = model.isConnected }
+        .onChange(of: model.isConnected) { _, connected in focused = connected }
+        .onDisappear { model.resetText() }
+    }
+
+    private func arrow(_ command: Command, _ symbol: String, _ title: LocalizedStringKey) -> some View {
+        Button { model.moveTextCursor(command) } label: {
+            Image(systemName: symbol)
+                .font(.body.weight(.medium))
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(Text(title))
     }
 }
 
@@ -59,14 +111,16 @@ struct TextInputBar: View {
 private struct LiveTextField: UIViewRepresentable {
     let model: RemoteViewModel
     @Binding var isFocused: Bool
-    @Binding var hasText: Bool
+    @Binding var composing: Bool
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeUIView(context: Context) -> BackspaceField {
         let field = BackspaceField()
         field.delegate = context.coordinator
-        field.placeholder = "Type to send…"
+        field.placeholder = String(localized: "Type on Mac…")
+        field.accessibilityLabel = String(localized: "Keyboard")
+        field.adjustsFontForContentSizeCategory = true
         field.returnKeyType = .default
         field.font = .preferredFont(forTextStyle: .body)
         field.setContentHuggingPriority(.defaultLow, for: .horizontal)
@@ -139,16 +193,16 @@ private struct LiveTextField: UIViewRepresentable {
         init(_ parent: LiveTextField) { self.parent = parent }
 
         func clear(_ field: UITextField) {
-            guard !(field.text ?? "").isEmpty else { return }
+            guard !(field.text ?? "").isEmpty || parent.composing else { return }
             field.text = ""
-            DispatchQueue.main.async { self.parent.hasText = false }
+            DispatchQueue.main.async { self.parent.composing = false }
             parent.model.resetText()
         }
 
         @objc func changed(_ field: UITextField) {
             // Japanese/Chinese composition: send only once it commits.
-            guard field.markedTextRange == nil else { return }
-            parent.hasText = !(field.text ?? "").isEmpty
+            parent.composing = field.markedTextRange != nil
+            guard !parent.composing else { return }
             parent.model.textChanged(field.text ?? "")
         }
 
@@ -160,7 +214,7 @@ private struct LiveTextField: UIViewRepresentable {
         }
 
         func textFieldShouldReturn(_ field: UITextField) -> Bool {
-            parent.model.tap(.enter)
+            parent.model.sendText()
             return false
         }
 

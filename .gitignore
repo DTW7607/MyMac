@@ -12,8 +12,15 @@ animations/
 
 # generated from project.yml by xcodegen
 MacRemote.xcodeproj/
+MyMac.xcodeproj/
 iOSApp/Info.plist
 macApp/Info.plist
 
 
 .claude/worktrees/
+
+WatchApp/Info.plist
+StatusWidget/*.plist
+
+# Personal Xcode team and development identifiers
+Config/Local.xcconfig

@@ -6,10 +6,24 @@ import Foundation
 /// These are computed rather than stored because `CBUUID` is a non-Sendable class,
 /// which a `static let` cannot hold under strict concurrency.
 public enum RemoteService {
-    public static var uuid: CBUUID { CBUUID(string: "CD7662C9-9F43-489F-BDD2-9E82E334D46B") }
+    public static let isolated = Bundle.main.object(forInfoDictionaryKey: "LazyIsolatedBuild") as? String == "YES"
+
+    // A locally signed development pair can run alongside an installed release.
+    // Never scan the other service as a fallback.
+    static func serviceID(isolated: Bool) -> String {
+        isolated ? "7B97917D-AC8A-4C97-972E-F86859DF714E" : "CD7662C9-9F43-489F-BDD2-9E82E334D46B"
+    }
+
+    public static var uuid: CBUUID { CBUUID(string: serviceID(isolated: isolated)) }
 
     public static var secureControlUUID: CBUUID { CBUUID(string: "64B1C682-BC10-48CF-93F5-8242F02396DD") }
     public static var secureInputUUID: CBUUID { CBUUID(string: "3F728627-E19A-4DF6-84CB-81E06DA0C7E9") }
 
-    public static let defaultName = "LazyRemote"
+    public static var systemV1: CBUUID { CBUUID(string: "CD8B3751-BD8A-4019-A62A-436D5CCED4F2") }
+
+    public static var nativeControls: CBUUID { CBUUID(string: "26C518B7-E13C-430B-BBF7-BDC2A5D698B8") }
+    public static var networkDetails: CBUUID { CBUUID(string: "60CFD98E-F10D-4ECF-895F-F45C9F70556B") }
+    public static var profileScan: CBUUID { CBUUID(string: "9586D9DC-F22F-49C0-A653-231F66B2474B") }
+
+    public static let defaultName = "MyMac"
 }

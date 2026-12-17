@@ -1,16 +1,21 @@
 import SwiftUI
 
 @main
-struct RemoteApp: App {
+struct MyMacApp: App {
     @State private var model = RemoteViewModel()
     @Environment(\.scenePhase) private var scenePhase
 
-    init() { UIDevice.current.beginGeneratingDeviceOrientationNotifications() }
+    init() {
+        UIDevice.current.beginGeneratingDeviceOrientationNotifications()
+        #if DEBUG
+        IntentDiagnostics.runIfRequested()
+        #endif
+    }
 
     var body: some Scene {
         WindowGroup {
             RootView(model: model)
-                .task { model.start() }
+                .task { if scenePhase == .active { model.start() } }
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {

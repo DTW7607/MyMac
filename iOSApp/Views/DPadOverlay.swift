@@ -1,98 +1,59 @@
+import RemoteClientCore
 import RemoteProtocol
 import SwiftUI
 
 struct DPadOverlay: View {
     let model: RemoteViewModel
-    @Binding var isPresented: Bool
-
-    @State private var isShown = false
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
     @State private var armed = false
     @State private var armTask: Task<Void, Never>?
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
-    private var compact: Bool { verticalSizeClass == .compact }
-    private var padSize: CGFloat { compact ? 210 : 236 }
+    private var surface: Color { Color(uiColor: .secondarySystemGroupedBackground) }
 
     var body: some View {
         ZStack {
-            // Tap on lift; the first tap only arms for 1s so a stray touch can't close the pad.
-            ToolScrim()
-                .contentShape(.rect)
+            Color(uiColor: .systemGroupedBackground)
+                .ignoresSafeArea()
                 .onTapGesture(perform: backdropTapped)
                 .accessibilityHidden(true)
-
-            HStack(alignment: compact ? .center : .top, spacing: compact ? 14 : 6) {
-                sideCapsule([
-                    (.brightnessUp, "sun.max", "Brightness up"),
-                    (.brightnessDown, "sun.min", "Brightness down"),
-                ])
-                pad
-                sideCapsule([
-                    (.volumeUp, "speaker.wave.3", "Volume up"),
-                    (.volumeDown, "speaker.wave.1", "Volume down"),
-                ])
+            GeometryReader { proxy in
+                let wide = proxy.size.width > proxy.size.height
+                let diameter = wide
+                    ? min(290, proxy.size.height - 28, proxy.size.width * 0.43)
+                    : min(324, proxy.size.width - 48, max(172, proxy.size.height - 284))
+                let layout = wide ? AnyLayout(HStackLayout(spacing: 36)) : AnyLayout(VStackLayout(spacing: 28))
+                VStack(spacing: 20) {
+                    if !wide && proxy.size.height > 540 {
+                        Label(model.statusText, systemImage: "laptopcomputer")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1).truncationMode(.middle)
+                    }
+                    layout {
+                        pad(size: max(168, diameter))
+                        playback(width: min(310, max(268, diameter)))
+                    }
+                    .opacity(model.isConnected ? 1 : 0.35)
+                    .disabled(!model.isConnected || phase != .active)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .overlay(alignment: .bottom) {
-                capsule(
-                    [
-                        (.previousTrack, "backward", "Previous track"),
-                        (.playPause, "playpause", "Play / Pause"),
-                        (.nextTrack, "forward", "Next track"),
-                    ],
-                    axis: .horizontal, segment: compact ? CGSize(width: 200.0 / 3, height: 50) : CGSize(width: 70, height: 56),
-                    repeats: false, iconSize: 20
-                )
-                .offset(y: compact ? 18 + 50 : 60 + 56)
+            if armed {
+                Text("Tap again to close")
+                    .font(.footnote)
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(.regularMaterial, in: Capsule())
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .allowsHitTesting(false)
             }
-            // Dim as one layer, or the gaps show through the center button.
-            .compositingGroup()
-            .opacity(model.isConnected ? 1 : 0.35)
-            .scaleEffect(isShown ? 1 : 0.92)
-            // Sits a little below screen center, toward the thumb.
-            .offset(y: compact ? -34 : 44)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .ignoresSafeArea()
-
-            Button(action: close) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 44, height: 44)
-                    .background(Color(.systemGray4).opacity(0.8), in: Circle())
-            }
-            .accessibilityLabel("Close")
-            .padding(compact ? .top : .bottom, compact ? 20 : 40)
-            .padding(.trailing, compact ? 72 : 0)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: compact ? .topTrailing : .bottom)
-            .ignoresSafeArea()
-
-            Text("Tap again to close")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(.regularMaterial, in: Capsule())
-                .opacity(armed ? 1 : 0)
-                .animation(.easeOut(duration: 0.2), value: armed)
-                .padding(compact ? .top : .bottom, compact ? 20 + 44 + 12 : 40 + 44 + 12)
-                .padding(.trailing, compact ? 72 : 0)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: compact ? .topTrailing : .bottom)
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
         }
-        // The backdrop is dark in both appearances, so the pad always uses dark colors.
-        .environment(\.colorScheme, .dark)
-        .accessibilityAddTraits(.isModal)
-        .accessibilityAction(.escape, close)
-        .onAppear {
-            withAnimation(.easeOut(duration: 0.2)) { isShown = true }
-        }
+        .accessibilityAction(.escape) { dismiss() }
         .onDisappear { armTask?.cancel() }
     }
 
     private func backdropTapped() {
-        if armed { return close() }
+        if armed { dismiss(); return }
         armed = true
         armTask?.cancel()
         armTask = Task {
@@ -101,106 +62,79 @@ struct DPadOverlay: View {
         }
     }
 
-    private var pad: some View {
-        ZStack {
-            // Swallows touches in the gaps so they don't reach the backdrop and close the pad.
-            Color.clear.contentShape(Circle())
-            segment(.up, "chevron.up", "Up", degrees: -90)
-            segment(.right, "chevron.right", "Right", degrees: 0)
-            segment(.down, "chevron.down", "Down", degrees: 90)
-            segment(.left, "chevron.left", "Left", degrees: 180)
-            Circle()
-                .fill(Color(red: 10 / 255, green: 10 / 255, blue: 12 / 255).opacity(0.85))
-                .frame(width: compact ? 102 : 114, height: compact ? 102 : 114)
-            DPadKey(
-                shape: Circle(), size: CGSize(width: compact ? 88 : 100, height: compact ? 88 : 100), command: .mid, symbol: "space",
-                label: "Space", fill: Color(.systemGray3), iconSize: 30, model: model
-            )
-            .overlay {
-                Circle()
-                    .strokeBorder(
-                        LinearGradient(colors: [.white.opacity(0.12), .clear], startPoint: .top, endPoint: .center),
-                        lineWidth: 1
-                    )
-                    .allowsHitTesting(false)
-            }
-        }
-        .frame(width: padSize, height: padSize)
-        .clipShape(Circle())
-        .shadow(color: .black.opacity(0.5), radius: 25, y: 20)
-    }
-
-    private func sideCapsule(_ keys: [(Command, String, String)]) -> some View {
-        capsule(
-            keys, axis: .vertical, segment: compact ? CGSize(width: 44, height: 63.5) : CGSize(width: 48, height: 71.5),
-            repeats: true, iconSize: compact ? 24 : 20
-        )
-        .offset(y: compact ? 0 : -69)
-    }
-
-    /// Equal segments 5pt apart, clipped to one capsule, like the function-row keys.
-    private func capsule(
-        _ keys: [(Command, String, String)], axis: Axis, segment: CGSize, repeats: Bool, iconSize: CGFloat
-    ) -> some View {
-        let layout = axis == .vertical
-            ? AnyLayout(VStackLayout(spacing: 5)) : AnyLayout(HStackLayout(spacing: 5))
+    private func pad(size: CGFloat) -> some View {
+        let outline = RoundedRectangle(cornerRadius: size * 0.22, style: .continuous)
         return ZStack {
-            // Swallows touches in the gaps so they don't reach the backdrop and close the pad.
-            Color.clear.contentShape(Capsule())
-            layout {
-                ForEach(keys, id: \.0) { command, symbol, label in
-                    DPadKey(
-                        shape: Rectangle(), size: segment, command: command, symbol: symbol, label: label,
-                        fill: Color(.systemGray4).opacity(0.92), iconSize: iconSize, iconWeight: .regular,
-                        repeats: repeats, model: model
-                    )
-                }
-            }
+            let step = size * 0.348
+            direction(.up, "chevron.up", "Up", size: size).offset(y: -step)
+            direction(.right, "chevron.right", "Right", size: size).offset(x: step)
+            direction(.down, "chevron.down", "Down", size: size).offset(y: step)
+            direction(.left, "chevron.left", "Left", size: size).offset(x: -step)
+            let center = size * 0.39
+            DPadKey(shape: Circle(), size: CGSize(width: center, height: center),
+                    command: .mid, symbol: "space", label: "Space",
+                    fill: Color(uiColor: .tertiarySystemFill), iconSize: center * 0.27, model: model)
         }
-        .fixedSize()
+        .frame(width: size, height: size)
+        .background(surface)
+        .clipShape(outline)
+        .contentShape(outline)
+    }
+
+    private func direction(_ command: Command, _ symbol: String, _ label: String, size: CGFloat) -> some View {
+        let side = max(44, size * 0.29)
+        return DPadKey(shape: Circle(), size: CGSize(width: side, height: side), command: command,
+                       symbol: symbol, label: label, fill: .clear,
+                       iconSize: min(26, size * 0.105), model: model)
+    }
+
+    private func playback(width: CGFloat) -> some View {
+        HStack(spacing: 0) {
+            rocker(.brightnessUp, .brightnessDown, symbol: "sun.max.fill",
+                   upLabel: "Brightness up", downLabel: "Brightness down")
+            Spacer(minLength: 8)
+            VStack(spacing: 16) {
+                DPadKey(shape: Circle(), size: CGSize(width: 90, height: 90), command: .playPause,
+                        symbol: "playpause.fill", label: "Play / Pause", fill: .primary,
+                        prominent: true, iconSize: 30, model: model)
+                HStack(spacing: 0) {
+                    DPadKey(shape: Rectangle(), size: CGSize(width: 54, height: 54), command: .previousTrack,
+                            symbol: "backward.end.fill", label: "Previous track", fill: .clear,
+                            iconSize: 18, model: model)
+                    DPadKey(shape: Rectangle(), size: CGSize(width: 54, height: 54), command: .nextTrack,
+                            symbol: "forward.end.fill", label: "Next track", fill: .clear,
+                            iconSize: 18, model: model)
+                }
+                .background(surface, in: Capsule())
+                .clipShape(Capsule())
+            }
+            Spacer(minLength: 8)
+            rocker(.volumeUp, .volumeDown, symbol: "speaker.wave.2.fill",
+                   upLabel: "Volume up", downLabel: "Volume down")
+        }
+        .frame(width: width)
+    }
+
+    private func rocker(_ up: Command, _ down: Command, symbol: String,
+                        upLabel: String, downLabel: String) -> some View {
+        VStack(spacing: 0) {
+            DPadKey(shape: Rectangle(), size: CGSize(width: 68, height: 67), command: up,
+                    symbol: "plus", label: upLabel, fill: .clear,
+                    iconSize: 22, iconWeight: .medium, repeats: true, model: model)
+            Image(systemName: symbol)
+                .font(.body.weight(.medium))
+                .foregroundStyle(.secondary)
+                .frame(height: 26)
+                .accessibilityHidden(true)
+            DPadKey(shape: Rectangle(), size: CGSize(width: 68, height: 67), command: down,
+                    symbol: "minus", label: downLabel, fill: .clear,
+                    iconSize: 22, iconWeight: .medium, repeats: true, model: model)
+        }
+        .background(surface, in: Capsule())
         .clipShape(Capsule())
-        .shadow(color: .black.opacity(0.5), radius: 25, y: 20)
-    }
-
-    private func segment(_ command: Command, _ symbol: String, _ label: String, degrees: Double) -> some View {
-        let angle = Angle.degrees(degrees)
-        return DPadKey(
-            shape: Wedge(angle: angle), size: CGSize(width: padSize, height: padSize), command: command,
-            symbol: symbol, label: label, fill: Color(.systemGray4).opacity(0.92),
-            iconOffset: CGSize(width: padSize * 80 / 236 * cos(angle.radians), height: padSize * 80 / 236 * sin(angle.radians)),
-            model: model
-        )
-    }
-
-    private func close() {
-        withAnimation(.easeOut(duration: 0.2)) { isPresented = false }
     }
 }
 
-/// A quarter of the pad centered on `angle`, pushed outward so neighbors are 5pt apart.
-private struct Wedge: Shape {
-    let angle: Angle
-
-    func path(in rect: CGRect) -> Path {
-        // Shifting along the bisector by d moves each straight edge d/√2 away from its neighbor's.
-        let shift = 2.5 * sqrt(2)
-        let tip = CGPoint(
-            x: rect.midX + shift * cos(angle.radians),
-            y: rect.midY + shift * sin(angle.radians)
-        )
-        var path = Path()
-        path.move(to: tip)
-        path.addRelativeArc(
-            center: tip, radius: min(rect.width, rect.height) / 2,
-            startAngle: angle - .degrees(45), delta: .degrees(90)
-        )
-        path.closeSubpath()
-        return path
-    }
-}
-
-/// Press on touch-down, release on lift or when the finger leaves the shape;
-/// the Mac repeats held keys, while `repeats` keys re-tap from here because system keys don't.
 private struct DPadKey<S: Shape>: View {
     let shape: S
     let size: CGSize
@@ -208,87 +142,122 @@ private struct DPadKey<S: Shape>: View {
     let symbol: String
     let label: String
     let fill: Color
-    var iconOffset = CGSize.zero
+    var prominent = false
     var iconSize: CGFloat = 26
     var iconWeight = Font.Weight.semibold
     var repeats = false
     let model: RemoteViewModel
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isPressed = false
-    @State private var hasLeft = false
-    @State private var repeatTask: Task<Void, Never>?
-    // Resets on cancellation too, where onEnded never fires and a key would stay held.
-    @GestureState private var isTouching = false
 
     var body: some View {
-        shape
-            .fill(isPressed ? Color.accentColor : fill)
-            .overlay {
-                Image(systemName: symbol)
-                    .font(.system(size: iconSize, weight: iconWeight))
-                    .foregroundStyle(.white)
-                    .offset(iconOffset)
-            }
-            .animation(.easeOut(duration: 0.12), value: isPressed)
-            .frame(width: size.width, height: size.height)
-            .contentShape(shape)
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .updating($isTouching) { _, touching, _ in touching = true }
-                    .onChanged { value in
-                        guard !hasLeft else { return }
-                        let bounds = CGRect(origin: .zero, size: size)
-                        if !shape.path(in: bounds).contains(value.location) {
-                            hasLeft = true
-                            release()
-                        } else if !isPressed, model.isConnected {
-                            isPressed = true
-                            press()
-                        }
-                    }
-            )
-            .onChange(of: isTouching) { _, touching in
-                guard !touching else { return }
-                hasLeft = false
-                release()
-            }
-            .onDisappear(perform: release)
-            .accessibilityElement()
-            .accessibilityLabel(label)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction { model.tap(command) }
-    }
-
-    private func press() {
-        guard repeats else { return model.press(command) }
-        model.tap(command)
-        repeatTask = Task {
-            try? await Task.sleep(for: .milliseconds(450))
-            while !Task.isCancelled {
-                model.tap(command, feedback: false)
-                try? await Task.sleep(for: .milliseconds(100))
-            }
+        ZStack {
+            shape.fill(fill)
+            Circle()
+                .fill(prominent ? Color.secondary : Color.accentColor.opacity(0.14))
+                .frame(width: min(62, size.width - 6), height: min(62, size.height - 6))
+                .opacity(isPressed ? 1 : 0)
+            Image(systemName: symbol)
+                .font(.system(size: iconSize, weight: iconWeight))
+                .foregroundStyle(prominent ? Color(uiColor: .systemBackground) : isPressed ? .accentColor : .primary)
+                .scaleEffect(isPressed && !reduceMotion ? 0.88 : 1)
         }
-    }
-
-    private func release() {
-        guard isPressed else { return }
-        isPressed = false
-        if repeats {
-            repeatTask?.cancel()
-            repeatTask = nil
-        } else {
-            model.release(command)
+        .frame(width: size.width, height: size.height)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.10), value: isPressed)
+        .overlay {
+            RemoteKeyTouch(command: command, repeats: repeats, model: model, highlighted: $isPressed)
         }
+        .contentShape(shape)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(localizedMessage(label)))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { model.tap(command) }
     }
 }
 
-/// Backdrop shared by the Remote and Keyboard overlays.
-struct ToolScrim: View {
-    var body: some View {
-        Rectangle()
-            .fill(.ultraThinMaterial)
-            .overlay(Color(red: 10 / 255, green: 10 / 255, blue: 12 / 255).opacity(0.74))
-            .ignoresSafeArea()
+/// Passive touches let UIKit's interactive pop recognizers see the entire
+/// swipe. No zero-distance pan recognizer competes with navigation.
+private struct RemoteKeyTouch: UIViewRepresentable {
+    let command: Command
+    let repeats: Bool
+    let model: RemoteViewModel
+    @Binding var highlighted: Bool
+
+    func makeUIView(context: Context) -> KeyView {
+        let view = KeyView()
+        view.backgroundColor = .clear
+        view.isAccessibilityElement = false
+        return view
+    }
+
+    func updateUIView(_ view: KeyView, context: Context) {
+        view.key = self
+        view.isUserInteractionEnabled = context.environment.isEnabled && model.isConnected
+        if !view.isUserInteractionEnabled { view.cancelPress() }
+    }
+
+    static func dismantleUIView(_ view: KeyView, coordinator: ()) {
+        view.cancelPress()
+    }
+
+    final class KeyView: UIView {
+        var key: RemoteKeyTouch?
+        private var press = RemoteKeyPress()
+        private var timer: Task<Void, Never>?
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+            guard let touch = touches.first, let key, key.model.isConnected, !press.isActive else { return }
+            press.begin(at: touch.location(in: self))
+            key.highlighted = true
+            // Media transport buttons are single actions, even when held.
+            guard key.repeats || [.left, .right, .up, .down, .mid].contains(key.command) else { return }
+            timer = Task { [weak self] in
+                do { try await Task.sleep(for: RemoteKeyPress.holdDuration) } catch { return }
+                guard let self, self.window != nil, self.isUserInteractionEnabled,
+                      key.model.isConnected, self.press.hold() == .beginHold else { return }
+                if key.repeats {
+                    key.model.tap(key.command)
+                    while !Task.isCancelled {
+                        do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+                        guard self.press.isActive, key.model.isConnected else { return }
+                        key.model.tap(key.command, feedback: false)
+                    }
+                } else {
+                    key.model.press(key.command)
+                }
+            }
+        }
+
+        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+            guard let touch = touches.first, press.isActive else { return }
+            let point = touch.location(in: self)
+            let result = press.move(to: point, inside: bounds.contains(point))
+            if !press.isActive { finish(result) }
+        }
+
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+            guard let touch = touches.first, press.isActive else { return }
+            let point = touch.location(in: self)
+            finish(press.lift(at: point, inside: bounds.contains(point)))
+        }
+
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+            cancelPress()
+        }
+
+        func cancelPress() {
+            guard press.isActive else { return }
+            finish(press.cancel())
+        }
+
+        private func finish(_ action: RemoteKeyPress.Action?) {
+            timer?.cancel()
+            timer = nil
+            guard let key else { return }
+            key.highlighted = false
+            if action == .tap && isUserInteractionEnabled { key.model.tap(key.command) }
+            if action == .endHold && !key.repeats { key.model.release(key.command) }
+        }
     }
 }

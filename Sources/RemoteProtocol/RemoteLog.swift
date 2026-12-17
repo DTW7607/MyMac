@@ -51,7 +51,7 @@ public struct RemoteLog: Sendable {
     private func mirror(_ level: String, _ message: String) {
         #if DEBUG
         // Unified logging isn't captured by `devicectl --console`; stderr is.
-        FileHandle.standardError.write(Data("[LazyRemote/\(category)] \(level) \(message)\n".utf8))
+        FileHandle.standardError.write(Data("[MyMac/\(category)] \(level) \(message)\n".utf8))
         #endif
     }
 }

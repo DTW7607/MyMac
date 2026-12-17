@@ -54,7 +54,9 @@ final class SecureInputDecoderTests: XCTestCase {
 
     func testControlMessagesCannotBecomeInput() throws {
         var (client, server) = try sessions()
-        for control in [SecureMessage.approved, .pending, .revoked, .finish, .name("Phone"), .textResult(id: 1, success: true)] {
+        for control in [SecureMessage.approved, .pending, .revoked, .finish, .name("Phone"), .textResult(id: 1, success: true),
+                        .identify(.init(name: "Watch", scope: .watch)), .request(id: 1, action: .lock),
+                        .result(id: 1, value: MacResult()), .snapshot(MacSnapshot())] {
             let record = try client.seal(control.encoded(), lane: .clientInput)
             XCTAssertThrowsError(try SecureInputDecoder.decode(record, session: &server, approved: true))
         }

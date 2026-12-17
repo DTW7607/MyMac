@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Use your iPhone as a remote for your Mac. Arrow keys, trackpad and keyboard, over Bluetooth.">
-  <title>LazyRemote - iPhone remote for Mac</title>
+  <meta name="description" content="Control your Mac from your iPhone or Apple Watch. Arrow keys, trackpad and keyboard, over Bluetooth.">
+  <title>MyMac - iPhone remote for Mac</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@300;400;500&amp;family=Geist+Mono:wght@400&amp;display=swap" rel="stylesheet">
@@ -109,29 +109,24 @@
   <a class="skip-link" href="#top">Skip to content</a>
   <header>
     <div class="navigation">
-      <a class="brand" href="#top">LazyRemote</a>
+      <a class="brand" href="#top">MyMac</a>
       <nav aria-label="Main navigation">
         <a class="hide-narrow" href="#features">Features</a>
         <a href="#support">Support</a>
         <a href="#privacy">Privacy</a>
-        <a class="pill" href="https://github.com/ibrahimaltay/lazy-remote-for-desktop/releases/latest/download/LazyRemote.dmg">Download</a>
+        <a class="pill" href="https://github.com/DTW7607/MyMac">GitHub</a>
       </nav>
     </div>
   </header>
 
   <main>
     <section id="top" class="wrap hero">
-      <h1>Control Your PC,<br><em>from the couch.</em></h1>
-      <p class="lead">Use your iPhone as a remote for your Mac.</p>
+      <h1>Control Your Mac,<br><em>from the couch.</em></h1>
+      <p class="lead">Control your Mac from your iPhone or Apple Watch.</p>
       <div class="downloads">
-        <a class="mac-download" href="https://github.com/ibrahimaltay/lazy-remote-for-desktop/releases/latest/download/LazyRemote.dmg" aria-label="Download LazyRemote for macOS, Apple Silicon">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M6.5 10.5 12 16l5.5-5.5M5 20h14"></path></svg>
-          <span><strong>MacOS</strong><small>Apple Silicon</small></span>
-        </a>
-        <a class="appstore" href="https://apps.apple.com/us/app/lazy-remote-for-pc/id6818510186">
-          <img src="app-store-badge.svg" width="156" height="52" alt="Download on the App Store">
-        </a>
+        <a class="mac-download" href="https://github.com/DTW7607/MyMac#readme"><span><strong>Build MyMac</strong><small>Source on GitHub</small></span></a>
       </div>
+      <p>These demos show the original LazyRemote interface.</p>
       <div class="frame">
         <img src="readme-gifs/floating-remote.gif" width="960" height="540" alt="The remote controls video playback on a Mac" decoding="async">
       </div>
@@ -209,20 +204,16 @@
       <div class="body support-body">
         <div>
           <h3 class="group">Install</h3>
-          <ol>
-            <li><span>Download <a class="underline" href="https://github.com/ibrahimaltay/lazy-remote-for-desktop/releases/latest/download/LazyRemote.dmg">LazyRemote.dmg</a> and open it.</span></li>
-            <li><span>Drag LazyRemote into the Applications folder.</span></li>
-            <li><span>Get the iPhone app from the <a class="underline" href="https://apps.apple.com/us/app/lazy-remote-for-pc/id6818510186">App Store</a>.</span></li>
-          </ol>
+          <p>Follow the <a class="underline" href="https://github.com/DTW7607/MyMac#readme">build guide</a> to run the Mac, iPhone and Apple Watch apps from the same checkout.</p>
         </div>
 
         <div>
           <h3 class="group">Connect</h3>
           <ol>
-            <li><span>Open LazyRemote on your Mac and allow Bluetooth.</span></li>
-            <li><span>Click the LazyRemote icon in the menu bar, select Open Accessibility Settings, and turn LazyRemote on.</span></li>
-            <li><span>Open LazyRemote on your iPhone and allow Bluetooth.</span></li>
-            <li><span>On your Mac, click the menu bar icon and allow your iPhone.</span></li>
+            <li><span>Open MyMac on your Mac and allow Bluetooth.</span></li>
+            <li><span>Click the MyMac icon in the menu bar, select Permissions…, and turn MyMac on.</span></li>
+            <li><span>Open MyMac on your iPhone and allow Bluetooth.</span></li>
+            <li><span>On your Mac, check the pairing code and access scope before approving each device.</span></li>
             <li><span>A green dot next to your Mac's name means you are connected.</span></li>
           </ol>
         </div>
@@ -232,18 +223,18 @@
           <div class="faq">
             <details>
               <summary>Buttons do nothing on the Mac</summary>
-              <p>LazyRemote needs Accessibility access. Open System Settings, then Privacy and Security, then Accessibility, and make sure LazyRemote is on. If it already is, turn it off and on again, then restart LazyRemote.</p>
+              <p>MyMac needs Accessibility access. Open System Settings, then Privacy and Security, then Accessibility, and make sure MyMac is on. If it already is, turn it off and on again, then restart MyMac.</p>
             </details>
             <details>
               <summary>The iPhone can't find the Mac</summary>
-              <p>Make sure Bluetooth is on for both devices and both apps have Bluetooth access. Check that LazyRemote is running in the Mac menu bar. Then on the iPhone, tap the ••• menu and select Reconnect.</p>
+              <p>Make sure Bluetooth is on for both devices and both apps have Bluetooth access. Check that MyMac is running in the Mac menu bar. Then on the iPhone, tap the Mac name and select Reconnect.</p>
             </details>
             <details>
               <summary>The connection is refused after reinstalling</summary>
-              <p>For security, LazyRemote refuses a device whose identity has changed. On the iPhone, select Forget Mac in the ••• menu. On the Mac, select Remove next to the iPhone in the menu bar. Then pair again.</p>
+              <p>For security, MyMac refuses a device whose identity has changed. On the iPhone, select Forget Mac under the Mac name. On the Mac, select Remove next to the iPhone in the menu bar. Then pair again.</p>
             </details>
           </div>
-          <p class="stuck">Still stuck? <a class="underline" href="https://github.com/ibrahimaltay/lazy-remote-for-desktop/issues">Ask on GitHub</a>.</p>
+          <p class="stuck">Still stuck? <a class="underline" href="https://github.com/DTW7607/MyMac">View the guide on GitHub</a>.</p>
         </div>
       </div>
     </section>
@@ -251,23 +242,23 @@
     <section id="privacy" class="wrap split">
       <div class="title">
         <div class="eyebrow">Privacy</div>
-        <h2>We collect nothing.</h2>
+        <h2>On your devices</h2>
       </div>
       <div class="body privacy-body">
-        <p>LazyRemote does not collect, store, or share any personal data. No accounts, analytics, ads, or tracking.</p>
-        <p>The iPhone app uses Bluetooth only to talk to your own Mac. Everything it sends is encrypted and never leaves your devices.</p>
-        <p>This website uses no cookies or analytics.</p>
+        <p>MyMac uses Bluetooth to send encrypted controls. Your devices retain pairing information and cache recent status for widgets.</p>
+        <p>Review shortcuts and scripts before granting access. They can interact with apps and network services.</p>
+        <p><a class="underline" href="https://github.com/DTW7607/MyMac/blob/main/PRIVACY.md">Data and permissions</a></p>
       </div>
     </section>
   </main>
 
   <footer class="wrap">
     <div>
-      <span class="brand">LazyRemote</span>
+      <span class="brand">MyMac</span>
       <div>
         <a href="#support">Support</a>
         <a href="#privacy">Privacy</a>
-        <a href="https://github.com/ibrahimaltay/lazy-remote-for-desktop">GitHub</a>
+        <a href="https://github.com/DTW7607/MyMac">GitHub</a>
         <span>MIT License</span>
       </div>
     </div>

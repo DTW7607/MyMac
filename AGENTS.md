@@ -2,9 +2,9 @@
 
 ## Shared references
 
-[README.md](README.md) maintains architecture, build/test commands, CLI usage,
+[The guide](docs/guide.md) maintains architecture, build/test commands, CLI usage,
 website maintenance, and distribution instructions. Use `swift test` for package
-tests and Xcode builds for both app targets. Filter by test target, class, or
+tests and Xcode builds for iOS, macOS and watchOS targets. Filter by test target, class, or
 `ClassName/testMethodName` for targeted validation. There is no configured lint
 command.
 
@@ -15,7 +15,7 @@ not satisfied by builds/tests alone.
 
 ## Repository conventions
 
-- LazyRemote uses Bluetooth LE only: the iPhone is the central/client and the Mac
+- MyMac uses Bluetooth LE only: the iPhone and Apple Watch are centrals/clients and the Mac
   menu-bar app is the peripheral/server. Do not introduce Wi-Fi or Bonjour.
 - Keep testable logic in the shared Swift package under `Sources/`; the SwiftUI
   app shells are thin.
@@ -29,7 +29,7 @@ not satisfied by builds/tests alone.
   queues and preserve callback queue guarantees. `CBUUID` is not `Sendable`; use
   computed values rather than storing them across concurrency boundaries.
 - `project.yml` is the XcodeGen source of truth. Run `xcodegen generate` after
-  project setting or app-file changes; the Xcode project and both app Info.plists
+  project setting or app-file changes; the Xcode project and target Info.plists
   are generated and ignored.
 - Trackpad tuning is bundled from
   `Sources/RemoteClientCore/Resources/TrackpadTuning.json`; keep decoding and

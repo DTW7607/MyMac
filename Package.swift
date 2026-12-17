@@ -2,8 +2,8 @@
 import PackageDescription
 
 let package = Package(
-    name: "MacbookRemote",
-    platforms: [.macOS(.v13), .iOS(.v17)],
+    name: "MyMac",
+    platforms: [.macOS(.v13), .iOS(.v17), .watchOS(.v10)],
     products: [
         .library(name: "RemoteProtocol", targets: ["RemoteProtocol"]),
         .library(name: "RemoteSecurity", targets: ["RemoteSecurity"]),

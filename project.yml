@@ -1,30 +1,42 @@
-name: MacRemote
+name: MyMac
 options:
   bundleIdPrefix: com.altay
   deploymentTarget:
     iOS: "17.0"
     macOS: "14.0"
+    watchOS: "10.0"
   createIntermediateGroups: true
 
+configFiles:
+  Debug: Config/Debug.xcconfig
+  Release: Config/Signing.xcconfig
+
 packages:
-  MacbookRemote:
+  MyMac:
     path: .
 
 targets:
-  RemoteDPad:
+  MyMac-iOS:
     type: application
+    productName: MyMac
     platform: iOS
     scheme: {}
     sources:
+      - path: Localization
+      - path: SharedApp
+      - path: ControlViews
       - path: iOSApp
         excludes:
           - Info.plist
     info:
       path: iOSApp/Info.plist
       properties:
-        CFBundleDisplayName: LazyRemote
+        CFBundleDisplayName: $(LAZY_DISPLAY_NAME)
+        LazyIsolatedBuild: $(LAZY_ISOLATED_BUILD)
         CFBundleShortVersionString: "2.2"
         CFBundleVersion: "18"
+        LazyStatusGroup: $(LAZY_STATUS_GROUP)
+        UIBackgroundModes: [bluetooth-central]
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
@@ -34,48 +46,158 @@ targets:
         ITSAppUsesNonExemptEncryption: false
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.altay.lazyremote
+        CODE_SIGN_ENTITLEMENTS: Config/Status.entitlements
+        PRODUCT_BUNDLE_IDENTIFIER: $(LAZY_APP_ID)
+        PRODUCT_NAME: MyMac
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_STYLE: Automatic
-        DEVELOPMENT_TEAM: ZRG87YTBFL
+        DEVELOPMENT_TEAM: $(LAZY_TEAM)
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_VERSION: "6.0"
     dependencies:
-      - package: MacbookRemote
+      - target: PhoneStatus
+      - target: MyMac-watchOS
+        embed: true
+      - package: MyMac
         product: RemoteProtocol
-      - package: MacbookRemote
+      - package: MyMac
         product: RemoteClientCore
 
-  MacRemote:
+  MyMac-macOS:
     type: application
+    productName: MyMac
     platform: macOS
     scheme: {}
     sources:
+      - path: Localization
       - path: macApp
         excludes:
           - Info.plist
     info:
       path: macApp/Info.plist
       properties:
-        CFBundleDisplayName: LazyRemote
+        CFBundleDisplayName: $(LAZY_DISPLAY_NAME)
+        LazyIsolatedBuild: $(LAZY_ISOLATED_BUILD)
         CFBundleShortVersionString: "2.2"
         CFBundleVersion: "7"
+        NSLocationUsageDescription: Allow access to read and scan Wi-Fi networks on this Mac.
+        NSLocationWhenInUseUsageDescription: Allow access to read and scan Wi-Fi networks on this Mac.
+        NSAppleEventsUsageDescription: Run your authorized AppleScript actions.
         LSUIElement: true
         LSApplicationCategoryType: public.app-category.utilities
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
         NSBluetoothAlwaysUsageDescription: Used to let your iPhone connect to this Mac and send remote control button presses.
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.altay.macremote
-        PRODUCT_NAME: LazyRemote
+        PRODUCT_BUNDLE_IDENTIFIER: $(LAZY_MAC_ID)
+        PRODUCT_NAME: MyMac
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_STYLE: Automatic
-        DEVELOPMENT_TEAM: ZRG87YTBFL
+        DEVELOPMENT_TEAM: $(LAZY_TEAM)
         ENABLE_APP_SANDBOX: NO
         ENABLE_HARDENED_RUNTIME: YES
+        LAZY_PAIRING_YES: LAZY_DEVELOPMENT_PAIRING
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(LAZY_PAIRING_$(LAZY_ISOLATED_BUILD))
+        CODE_SIGN_ENTITLEMENTS: Config/Mac.entitlements
         SWIFT_VERSION: "6.0"
     dependencies:
-      - package: MacbookRemote
+      - package: MyMac
         product: RemoteProtocol
-      - package: MacbookRemote
+      - package: MyMac
         product: RemoteServerCore
+
+  MyMac-watchOS:
+    type: application
+    productName: MyMac
+    platform: watchOS
+    scheme: {}
+    sources:
+      - path: Localization
+      - path: iOSApp/PrivacyInfo.xcprivacy
+      - path: WatchApp
+        excludes: [Info.plist]
+      - path: SharedApp
+    info:
+      path: WatchApp/Info.plist
+      properties:
+        CFBundleDisplayName: $(LAZY_DISPLAY_NAME)
+        LazyIsolatedBuild: $(LAZY_ISOLATED_BUILD)
+        CFBundleShortVersionString: "2.2"
+        CFBundleVersion: "18"
+        LazyStatusGroup: $(LAZY_STATUS_GROUP)
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: $(LAZY_APP_ID)
+        WKRunsIndependentlyOfCompanionApp: true
+        NSBluetoothAlwaysUsageDescription: Connect directly to your paired Mac.
+        UIBackgroundModes: [bluetooth-central]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(LAZY_APP_ID).watchkitapp
+        PRODUCT_NAME: MyMac
+        CODE_SIGN_ENTITLEMENTS: Config/Status.entitlements
+        DEVELOPMENT_TEAM: $(LAZY_TEAM)
+        SWIFT_VERSION: "6.0"
+        SKIP_INSTALL: YES
+    dependencies:
+      - target: WatchStatus
+      - package: MyMac
+        product: RemoteProtocol
+      - package: MyMac
+        product: RemoteClientCore
+
+  PhoneStatus:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Localization
+      - path: StatusWidget
+        excludes: ["*.plist"]
+      - path: SharedApp/SnapshotCache.swift
+      - path: SharedApp/PhoneStatusFace.swift
+    info:
+      path: StatusWidget/PhoneStatus.plist
+      properties:
+        CFBundleDisplayName: Mac Status
+        CFBundleShortVersionString: "2.2"
+        CFBundleVersion: "18"
+        LazyStatusGroup: $(LAZY_STATUS_GROUP)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(LAZY_APP_ID).status
+        CODE_SIGN_ENTITLEMENTS: Config/Status.entitlements
+        DEVELOPMENT_TEAM: $(LAZY_TEAM)
+        SWIFT_VERSION: "6.0"
+        SKIP_INSTALL: YES
+    dependencies:
+      - package: MyMac
+        product: RemoteProtocol
+
+  WatchStatus:
+    type: app-extension
+    platform: watchOS
+    sources:
+      - path: Localization
+      - path: StatusWidget
+        excludes: ["*.plist"]
+      - path: SharedApp/SnapshotCache.swift
+    info:
+      path: StatusWidget/WatchStatus.plist
+      properties:
+        CFBundleDisplayName: Mac Status
+        CFBundleShortVersionString: "2.2"
+        CFBundleVersion: "18"
+        LazyStatusGroup: $(LAZY_STATUS_GROUP)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(LAZY_APP_ID).watchkitapp.status
+        CODE_SIGN_ENTITLEMENTS: Config/Status.entitlements
+        DEVELOPMENT_TEAM: $(LAZY_TEAM)
+        SWIFT_VERSION: "6.0"
+        SKIP_INSTALL: YES
+    dependencies:
+      - package: MyMac
+        product: RemoteProtocol

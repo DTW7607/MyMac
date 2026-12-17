@@ -1,4 +1,8 @@
-# LazyRemote Privacy Policy
+# MyMac 本地数据与权限
 
-The canonical policy is published at
-https://ibrahimaltay.github.io/lazy-remote-for-desktop/#privacy.
+- 蓝牙用于设备发现、配对、传输操作和状态。配对身份与授权记录保存在设备上。可在 Mac 菜单中撤销设备授权。
+- iPhone 和 Apple Watch 在各自的 App Group 中缓存最近一次状态，供小组件显示。离线时可能仍显示上次读数。
+- 辅助功能用于输入控制和锁屏。位置权限用于在 Mac 上读取无线网络信息。加入网络时可由 macOS 使用已保存的凭据。
+- 快捷指令及获准执行的脚本以 Mac 用户身份运行，可能访问其他应用或网络。授权前请检查操作内容及其输入输出。将密码写入快捷指令可能导致分享时一并泄露。
+
+详见[使用与撤权说明](docs/guide.md)和[协议文档](docs/secure-protocol.md)。

@@ -1,295 +1,306 @@
+import RemoteClientCore
+import RemoteProtocol
 import SwiftUI
+
+enum SettingsItem: String, Hashable, Identifiable {
+    case device = "Mac", wifi = "Wi-Fi", volume = "Volume", battery = "Battery"
+    case lock = "Lock Screen", trackpad = "Trackpad", remote = "Remote"
+    case keyboard = "Keyboard", spotlight = "Spotlight", actions = "Shortcuts"
+    case language = "Language"
+
+    var id: Self { self }
+    var title: String { NSLocalizedString(rawValue, comment: "Settings row") }
+    var artwork: (String, Color) {
+        switch self {
+        case .device: ("desktopcomputer", .gray)
+        case .wifi: ("wifi", .blue)
+        case .volume: ("speaker.wave.2.fill", .pink)
+        case .battery: ("battery.100percent", .green)
+        case .lock: ("lock.fill", .indigo)
+        case .trackpad: ("rectangle.and.hand.point.up.left.fill", .blue)
+        case .remote: ("appletvremote.gen4.fill", .black)
+        case .keyboard: ("keyboard.fill", .gray)
+        case .spotlight: ("magnifyingglass", .purple)
+        case .actions: ("square.stack.3d.up.fill", .indigo)
+        case .language: ("globe", .blue)
+        }
+    }
+}
 
 struct RootView: View {
     let model: RemoteViewModel
+    private let remote = SystemController.shared
+    @State private var path: [SettingsItem] = []
+    @State private var spotlight = false
+    @State private var query = ""
+    @State private var notice: String?
+    @State private var confirmLock = false
+    @State private var locking = false
+    @ScaledMetric(relativeTo: .body) private var tile: CGFloat = 28
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    @State private var confirmsForget = false
-    @State private var isSpotlight = false
-    @State private var isTyping = false
-    @AppStorage("remoteFab.docked") private var isRemoteDocked = true
-    @AppStorage("remoteFab.x") private var remoteX = 357.0 / 393
-    @AppStorage("remoteFab.y") private var remoteY = 0.66
-    @AppStorage("keyboardFab.docked") private var isKeyboardDocked = true
-    @AppStorage("keyboardFab.x") private var keyboardX = 357.0 / 393
-    @AppStorage("keyboardFab.y") private var keyboardY = 0.74
-    @State private var isDPadOpen = false
-    @State private var dockCenter = CGPoint.zero
-    @State private var headerBottom: CGFloat = 0
-    @State private var isLandscape = false
-    /// .landscapeLeft puts the Island on the right, so the column goes on the left.
-    @State private var columnAtLeading = true
-    /// Real safe-area inset on the Island side, from the window scene.
-    @State private var islandInset: CGFloat = 0
-
-    private let columnEdge: CGFloat = 14
-    private var farEdge: CGFloat { max(16, islandInset) }
-    private var nearInset: CGFloat { columnEdge + 42 }
-    private var sideInsets: (leading: CGFloat, trailing: CGFloat) {
-        columnAtLeading ? (nearInset, farEdge) : (farEdge, nearInset)
+    private var name: String {
+        if case .connected(let current) = remote.status { return current }
+        return remote.cache?.name ?? "Mac"
     }
 
-    private var trackpadInsets: EdgeInsets {
-        guard isLandscape else { return EdgeInsets(top: 0, leading: 20, bottom: 14, trailing: 20) }
-        return EdgeInsets(top: 12, leading: sideInsets.leading, bottom: 20, trailing: sideInsets.trailing)
-    }
-
-    private var barInsets: EdgeInsets {
-        guard isLandscape else { return EdgeInsets(top: 12, leading: 20, bottom: 12, trailing: 20) }
-        return EdgeInsets(top: 8, leading: sideInsets.leading, bottom: 8, trailing: sideInsets.trailing)
-    }
-
-    /// Distances from the layer edges to the box the floating tools snap within (design y 150-760
-    /// portrait, 49-340 landscape; portrait assumes the 59 / 34 safe areas of the design canvas).
-    private var snapInsets: EdgeInsets {
-        guard isLandscape else { return EdgeInsets(top: 91, leading: 41, bottom: 58, trailing: 41) }
-        return EdgeInsets(
-            top: 49, leading: sideInsets.leading + 37, bottom: 53, trailing: sideInsets.trailing + 37
-        )
-    }
-
-    /// Slot centers: Remote is the one next to Spotlight, Keyboard sits one slot (44) before it.
-    private var remoteDock: CGPoint { dockCenter }
-    private var keyboardDock: CGPoint {
-        isLandscape ? CGPoint(x: dockCenter.x, y: dockCenter.y + 40) : CGPoint(x: dockCenter.x - 44, y: dockCenter.y)
+    private var groups: [[SettingsItem]] {
+        let groups: [[SettingsItem]] = [
+            [.device], [.volume], [.wifi, .battery, .lock],
+            [.trackpad, .remote, .keyboard, .spotlight], [.actions, .language]
+        ]
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return groups }
+        return groups.map { group in
+            group.filter { item in
+                [item.title, item.rawValue, detail(item), item == .device ? name : ""]
+                    .contains { $0.localizedStandardContains(text) }
+            }
+        }.filter { !$0.isEmpty }
     }
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            VStack(spacing: 0) {
-                if !isLandscape {
-                    header
-                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("root")).maxY } action: {
-                            headerBottom = $0
-                        }
-                }
-                TrackpadView(model: model, insets: trackpadInsets)
-            }
-            .overlay(alignment: columnAtLeading ? .topLeading : .topTrailing) {
-                if isLandscape { column }
-            }
-            .overlay {
-                if isTyping { scrim }
-            }
-            .animation(.easeOut(duration: 0.2), value: isTyping)
-            .accessibilityHidden(isTyping)
-            .blur(radius: isSpotlight ? 14 : 0)
-            // The keyboard covers the controls instead of squeezing them.
-            .ignoresSafeArea(.keyboard, edges: .bottom)
-
-            TextInputBar(model: model, isFocused: $isTyping, insets: barInsets)
-                .blur(radius: isSpotlight ? 14 : 0)
-
-            // Both tools hide while the Keyboard overlay or Spotlight is open.
-            if !isSpotlight && !isTyping {
-                let columnSide: HorizontalEdge? = isLandscape ? (columnAtLeading ? .leading : .trailing) : nil
-                FloatingToolButton(
-                    model: model, glyph: "appletvremote.gen4", label: "Remote", isDocked: $isRemoteDocked,
-                    fractionX: $remoteX, fractionY: $remoteY,
-                    other: isKeyboardDocked ? nil : CGPoint(x: keyboardX, y: keyboardY), yields: false,
-                    dock: remoteDock, snap: snapInsets, nearDockAbove: isLandscape ? 0 : headerBottom,
-                    columnSide: columnSide
-                ) {
-                    withAnimation(.easeOut(duration: 0.2)) { isDPadOpen = true }
-                }
-                FloatingToolButton(
-                    model: model, glyph: "keyboard", label: "Keyboard", isDocked: $isKeyboardDocked,
-                    fractionX: $keyboardX, fractionY: $keyboardY,
-                    other: isRemoteDocked ? nil : CGPoint(x: remoteX, y: remoteY), yields: true,
-                    dock: keyboardDock, snap: snapInsets, nearDockAbove: isLandscape ? 0 : headerBottom,
-                    columnSide: columnSide
-                ) {
-                    isTyping = true
-                }
-            }
-
-            if isDPadOpen {
-                DPadOverlay(model: model, isPresented: $isDPadOpen)
-                    .transition(.opacity)
-            }
-        }
-        .overlay {
-            if isSpotlight {
-                SpotlightOverlay(model: model, close: closeSpotlight)
-                    .ignoresSafeArea(.keyboard)
-                    .transition(.opacity)
-            }
-        }
-        .animation(.easeOut(duration: 0.2), value: isSpotlight)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // Before ignoresSafeArea so it sees the real insets, which change when the interface rotates.
-        .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { _ in readScene() }
-        // Landscape lays out by hand to the screen edges; the keyboard inset still applies.
-        .ignoresSafeArea(.container, edges: isLandscape ? [.horizontal, .bottom] : [])
-        .coordinateSpace(.named("root"))
-        .onGeometryChange(for: Bool.self) { $0.size.width > $0.size.height } action: {
-            isLandscape = $0
-            readScene()
-        }
-        // Landscape-to-landscape flips keep the size, so listen for the rotation itself.
-        .onReceive(NotificationCenter.default.publisher(for: UIDevice.orientationDidChangeNotification)) { _ in
-            // The notification can beat UIKit's scene update, so read again once it settles.
-            DispatchQueue.main.async { readScene() }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { readScene() }
-        }
-        .onAppear { readScene() }
-        .background(Color(.systemBackground))
-        // The controls reach the top and bottom edges, where a sideways drag would otherwise
-        // flick iOS into another app mid-gesture.
-        .defersSystemGestures(on: isLandscape ? [.top, .bottom] : .bottom)
-        .confirmationDialog("Forget this Mac?", isPresented: $confirmsForget, titleVisibility: .visible) {
-            Button("Forget Mac", role: .destructive) { model.forgetMac() }
-        } message: {
-            Text("The saved Mac identity will be removed. Only reconnect to a Mac you trust.")
-        }
-    }
-
-    private func readScene() {
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first else { return }
-        let insets = scene.keyWindow?.safeAreaInsets ?? .zero
-        switch scene.interfaceOrientation {
-        case .landscapeLeft: columnAtLeading = true; islandInset = insets.right
-        case .landscapeRight: columnAtLeading = false; islandInset = insets.left
-        default: break
-        }
-    }
-
-    /// Sent text leaves the Mac's Spotlight open on its results; otherwise Cmd+Space again closes it.
-    private func closeSpotlight(closeMac: Bool) {
-        guard isSpotlight else { return }
-        isSpotlight = false
-        if closeMac { model.tap(.spotlight, feedback: false) }
-    }
-
-    /// Fires on touch-down so a stray touch while typing only dismisses the
-    /// keyboard and never reaches the trackpad or a key.
-    private var scrim: some View {
-        ToolScrim()
-            .contentShape(.rect)
-            .gesture(DragGesture(minimumDistance: 0).onChanged { _ in isTyping = false })
-            .transition(.opacity)
-    }
-
-    private var spotlightButton: some View {
-        Button {
-            model.tap(.spotlight)
-            isTyping = false
-            isSpotlight = true
-        } label: {
-            Magnifier(size: 18, ringWidth: 1.7, handleWidth: 1.9, color: Color(red: 10 / 255, green: 132 / 255, blue: 1))
-                .frame(width: 32, height: 32)
-                .opacity(model.isConnected ? 1 : 0.5)
-        }
-        .disabled(!model.isConnected)
-        .accessibilityLabel("Spotlight Search")
-    }
-
-    private var moreMenu: some View {
-        Menu {
-            Button("Reconnect", systemImage: "arrow.clockwise") {
-                model.reconnect()
-            }
-            Button("Forget Mac", systemImage: "trash", role: .destructive) {
-                confirmsForget = true
-            }
-        } label: {
-            Image(systemName: "ellipsis.circle")
-                .frame(width: 32, height: 32)
-        }
-        .accessibilityLabel("Connection options")
-    }
-
-    private var header: some View {
-        HStack(spacing: 12) {
-            StatusLabel(model: model)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            // FloatingToolButton draws itself over these slots. Keyboard's never moves when Remote
-            // leaves; Remote's stays reserved while either tool is docked.
-            if isKeyboardDocked {
-                Color.clear.frame(width: 32, height: 32)
-            }
-            if isRemoteDocked || isKeyboardDocked {
-                Color.clear.frame(width: 32, height: 32)
-            }
-            spotlightButton
-                .onGeometryChange(for: CGPoint.self) {
-                    let frame = $0.frame(in: .named("root"))
-                    // One 32pt slot plus the 12pt stack spacing to the left.
-                    return CGPoint(x: frame.minX - 12 - 16, y: frame.midY)
-                } action: {
-                    dockCenter = $0
-                }
-            moreMenu
-        }
-        .padding(.horizontal, 20)
-        .padding(.top, 14)
-        .padding(.bottom, 14)
-    }
-
-    /// Landscape controls, 32pt wide on the side opposite the Island.
-    private var column: some View {
-        VStack(spacing: 8) {
-            moreMenu
-            spotlightButton
-            // Always reserved; FloatingToolButton draws itself over these when docked.
-            Color.clear.frame(width: 32, height: 32)
-                .onGeometryChange(for: CGPoint.self) {
-                    let frame = $0.frame(in: .named("root"))
-                    return CGPoint(x: frame.midX, y: frame.midY)
-                } action: {
-                    dockCenter = $0
-                }
-            Color.clear.frame(width: 32, height: 32)
-            VerticalStatus(model: model)
-                .padding(.top, 10)
-                .padding(.bottom, 34 - 8)
-        }
-        .frame(width: 32)
-        .padding(.top, 20)
-        .padding(.horizontal, columnEdge)
-        .frame(maxHeight: .infinity, alignment: .top)
-    }
-}
-
-/// Status set vertically (top to bottom) under the dot; the tail truncates.
-struct VerticalStatus: View {
-    let model: RemoteViewModel
-
-    var body: some View {
-        VStack(spacing: 8) {
-            Circle()
-                .fill(model.isConnected ? .green : .orange)
-                .frame(width: 8, height: 8)
-            Color.clear
-                .frame(width: 18)
-                .overlay {
-                    GeometryReader { geo in
-                        Text(model.statusText)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .frame(width: geo.size.height, height: 18, alignment: .leading)
-                            .rotationEffect(.degrees(90), anchor: .topLeading)
-                            .offset(x: 18)
+        let separatorInset: CGFloat = min(tile, 42) + 14
+        NavigationStack(path: $path) {
+            List {
+                if case .awaitingApproval = remote.status {
+                    Section {
+                        PairingInstructions(code: remote.code)
                     }
                 }
+                ForEach(groups, id: \.self) { group in
+                    Section {
+                        ForEach(group) { item in
+                            if item == .volume {
+                                volumeSlider
+                            } else {
+                                row(item)
+                                    .frame(minHeight: 29)
+                                    .listRowInsets(EdgeInsets(top: 11.5, leading: 18, bottom: 11.5, trailing: 20))
+                                    .alignmentGuide(.listRowSeparatorLeading) { _ in return separatorInset }
+                            }
+                        }
+                    } header: {
+                        if group.first == .volume { Text("Volume") }
+                    } footer: {
+                        if group.first == .volume && remote.connected {
+                            if let error = remote.volumeError {
+                                Text(error)
+                            } else if let snapshot = remote.cache, snapshot.state.volume == nil {
+                                Text("This audio output has no adjustable volume.")
+                            }
+                        }
+                        if group.first == .device && !remote.connected {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(model.statusText)
+                                if let date = remote.cache?.time {
+                                    Text("Last updated \(date, style: .relative) ago")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .listStyle(.insetGrouped)
+            .overlay { if groups.isEmpty { ContentUnavailableView.search(text: query) } }
+            .navigationTitle("MyMac")
+            .navigationBarTitleDisplayMode(.inline)
+            .searchable(text: $query, prompt: "Search")
+            .navigationDestination(for: SettingsItem.self) { item in
+                switch item {
+                case .trackpad, .remote, .keyboard:
+                    InputSurface(tool: item, model: model) { path.append($0) }
+                case .device: DeviceSettings(model: model)
+                case .wifi: WiFiSettings(model: model)
+                case .language: LanguageSettings()
+                case .actions: ShortcutGrid(model: model)
+                case .battery: BatteryPanel(model: model)
+                case .lock, .spotlight, .volume: EmptyView()
+                }
+            }
+            .blur(radius: spotlight ? 14 : 0)
+            .fullScreenCover(isPresented: $spotlight) {
+                SpotlightOverlay(model: model) { closeMac in
+                    guard spotlight else { return }
+                    spotlight = false
+                    if closeMac { model.tap(.spotlight, feedback: false) }
+                }
+                .presentationBackground(.clear)
+                .ignoresSafeArea(.keyboard)
+            }
+            .alert("Lock Screen", isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
+                Button("OK") { notice = nil }
+            } message: { Text(notice ?? "") }
         }
-        .frame(maxHeight: .infinity)
+    }
+
+    @ViewBuilder private func row(_ item: SettingsItem) -> some View {
+        switch item {
+        case .lock:
+            Button { confirmLock = true } label: {
+                label(item).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!remote.connected || locking)
+            .confirmationDialog("Lock this Mac?", isPresented: $confirmLock, titleVisibility: .visible) {
+                Button("Lock Screen") {
+                    Task {
+                        guard remote.connected, !locking else { return }
+                        locking = true
+                        defer { locking = false }
+                        let response = await remote.requestFromUI(.lock)
+                        if response.status != .sent { notice = localizedMessage(response.summary) }
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            }
+        case .trackpad, .remote, .keyboard:
+            NavigationLink(value: item) { label(item) }
+                .disabled(!remote.connected)
+        case .spotlight:
+            Button {
+                model.tap(.spotlight)
+                spotlight = true
+            } label: {
+                HStack {
+                    label(item)
+                    Image(systemName: "chevron.forward").font(.footnote.bold()).foregroundStyle(.tertiary)
+                }.contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!remote.connected)
+        default:
+            NavigationLink(value: item) { label(item) }
+        }
+    }
+
+    private var volumeSlider: some View {
+        HStack(spacing: 0) {
+            Button { model.tap(.volumeDown) } label: {
+                Image(systemName: "speaker.fill")
+                    .frame(width: 44, height: 52).contentShape(Rectangle())
+            }
+            .accessibilityLabel("Volume down")
+            .disabled(remote.adjustingVolume)
+            Slider(value: Binding(get: { Double(remote.volumeLevel) }, set: remote.adjustVolume),
+                   in: 0...100) { Text("Volume") }
+                .accessibilityValue("\(remote.volumeLevel)%")
+                .tint(.accentColor)
+                .padding(.leading, 1)
+                .padding(.trailing, 2.33)
+            Button { model.tap(.volumeUp) } label: {
+                Image(systemName: "speaker.wave.3.fill")
+                    .frame(width: 45, height: 52).contentShape(Rectangle())
+            }
+            .accessibilityLabel("Volume up")
+            .disabled(remote.adjustingVolume)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Color(uiColor: .secondaryLabel))
+        .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 11.33))
+        .disabled(!remote.connected || remote.cache?.state.volume == nil)
+    }
+
+    private func label(_ item: SettingsItem) -> some View {
+        let (symbol, color) = item.artwork
+        let dimension = min(tile, 42)
+        let value = detail(item)
+        return HStack(spacing: 14) {
+            SettingsIcon(symbol: symbol, color: color, size: dimension)
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                : AnyLayout(HStackLayout(spacing: 10))
+            layout {
+                Text(item == .device ? name : item.title).foregroundStyle(.primary)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2).layoutPriority(1)
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+                if !value.isEmpty {
+                    Text(value).foregroundStyle(.secondary).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                        .privacySensitive(item == .wifi)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
         .accessibilityElement(children: .combine)
+    }
+
+    private func detail(_ item: SettingsItem) -> String {
+        let cache = remote.cache
+        switch item {
+        case .device: return remote.connected ? String(localized: "Connected") : String(localized: "Offline")
+        case .wifi: return cache?.wifi ?? "—"
+        case .volume: return cache?.sound ?? "—"
+        case .battery: return cache?.battery ?? "—"
+        case .language: return Locale.current.localizedString(forIdentifier: Bundle.main.preferredLocalizations.first ?? "en") ?? ""
+        default: return ""
+        }
     }
 }
 
-struct StatusLabel: View {
+private struct PairingInstructions: View {
+    let code: String?
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("Pair with Mac", systemImage: "checkmark.shield.fill").font(.headline)
+            Text(code ?? "—").font(.title2.monospaced()).privacySensitive()
+            Text("Compare this code on your Mac. Select Allow only if both codes match.")
+            Text("Paired devices can run all current and future shortcuts on this Mac, even when the iPhone is locked.")
+                .font(.subheadline).foregroundStyle(.secondary)
+        }.padding(.vertical, 5)
+    }
+}
+
+private struct DeviceSettings: View {
     let model: RemoteViewModel
+    private let remote = SystemController.shared
+    @State private var forget = false
 
     var body: some View {
-        HStack(spacing: 8) {
-            Circle()
-                .fill(model.isConnected ? .green : .orange)
-                .frame(width: 8, height: 8)
-            Text(model.statusText)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-        }
+        Form {
+            Section {
+                if case .awaitingApproval = remote.status { PairingInstructions(code: remote.code) }
+                LabeledContent("Bluetooth", value: model.statusText)
+                if let time = remote.cache?.time { LabeledContent("Last updated") { Text(time, style: .time) } }
+                Button("Reconnect") { model.reconnect() }.disabled(remote.busy)
+                if case .unauthorized = remote.status {
+                    Button("Open Settings") { openSettings() }
+                }
+            }
+            Section {
+                Button("Forget Mac", role: .destructive) { forget = true }
+                    .confirmationDialog("Forget this Mac?", isPresented: $forget, titleVisibility: .visible) {
+                        Button("Forget Mac", role: .destructive) { model.forgetMac() }
+                    } message: {
+                        Text("Remove this phone on the Mac before pairing again. Saved automations will lose access.")
+                    }
+            }
+        }.navigationTitle("Mac")
+    }
+}
+
+@MainActor
+private func openSettings() {
+    guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+    UIApplication.shared.open(url)
+}
+
+private struct LanguageSettings: View {
+    var body: some View {
+        Form {
+            Section {
+                ForEach(Bundle.main.localizations.filter { $0 != "Base" }.sorted(), id: \.self) { id in
+                    HStack {
+                        Text(Locale(identifier: id).localizedString(forIdentifier: id) ?? id)
+                        Spacer()
+                        if id == Bundle.main.preferredLocalizations.first {
+                            Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityLabel("Selected")
+                        }
+                    }
+                }
+            } footer: {
+                Text("Choose the app language in iPhone Settings. If Language is missing, add another language in Settings → General → Language & Region.")
+            }
+            Button("Open Settings") { openSettings() }
+        }.navigationTitle("Language")
     }
 }

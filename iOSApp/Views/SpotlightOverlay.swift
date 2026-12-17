@@ -46,12 +46,12 @@ struct SpotlightOverlay: View {
     @FocusState private var isFocused: Bool
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
-    private let placeholderColor = Color(red: 235 / 255, green: 235 / 255, blue: 245 / 255)
 
     var body: some View {
         ZStack(alignment: .top) {
             // Touch-down, so a stray touch never reaches what is underneath.
-            Color.black.opacity(0.45)
+            Rectangle().fill(.regularMaterial)
+                .overlay(Color(uiColor: .systemGroupedBackground).opacity(0.52))
                 .ignoresSafeArea()
                 .contentShape(.rect)
                 .gesture(DragGesture(minimumDistance: 0).onChanged { _ in close(true) })
@@ -82,29 +82,25 @@ struct SpotlightOverlay: View {
 
     private var pill: some View {
         HStack(spacing: 12) {
-            Magnifier(size: 22, ringWidth: 1.6, handleWidth: 1.8, color: placeholderColor.opacity(0.6))
+            Magnifier(size: 22, ringWidth: 1.6, handleWidth: 1.8, color: .secondary)
             TextField(
                 "",
                 text: $query,
-                prompt: Text("Spotlight Search").foregroundStyle(placeholderColor.opacity(0.55))
+                prompt: Text("Spotlight Search").foregroundColor(Color(uiColor: .secondaryLabel))
             )
-            .font(.system(size: 22))
-            .foregroundStyle(.white)
-            .tint(.white)
+            .font(.title2)
+            .foregroundStyle(.primary)
             .lineLimit(1)
             .focused($isFocused)
             .submitLabel(.go)
             .onSubmit(go)
-            .preferredColorScheme(.dark)
+            .accessibilityLabel("Spotlight Search")
         }
         .padding(.horizontal, 20)
-        .frame(height: 56)
-        .background {
-            Capsule().fill(.ultraThinMaterial)
-            Capsule().fill(Color(red: 74 / 255, green: 70 / 255, blue: 68 / 255).opacity(0.82))
-        }
-        .overlay(Capsule().strokeBorder(.white.opacity(0.18), lineWidth: 0.5))
-        .shadow(color: .black.opacity(0.4), radius: 15, y: 10)
+        .frame(minHeight: 56)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: Capsule())
+        .overlay(Capsule().strokeBorder(.separator, lineWidth: 0.5))
+        .shadow(color: .black.opacity(0.12), radius: 15, y: 6)
     }
 
     private func go() {
@@ -135,13 +131,9 @@ private struct ResultsCard: View {
         .scrollBounceBehavior(.basedOnSize)
         .frame(maxHeight: maxHeight)
         .fixedSize(horizontal: false, vertical: true)
-        .background {
-            RoundedRectangle(cornerRadius: 22).fill(.ultraThinMaterial)
-            RoundedRectangle(cornerRadius: 22).fill(Color(red: 58 / 255, green: 56 / 255, blue: 55 / 255).opacity(0.82))
-        }
-        .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(.white.opacity(0.14), lineWidth: 0.5))
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22))
         .clipShape(RoundedRectangle(cornerRadius: 22))
-        .shadow(color: .black.opacity(0.4), radius: 15, y: 10)
+        .shadow(color: .black.opacity(0.12), radius: 15, y: 6)
     }
 }
 
@@ -165,25 +157,25 @@ private struct ResultRow: View {
                 .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(.white.opacity(0.22), lineWidth: 0.5))
                 .accessibilityHidden(true)
             Text(attributed)
-                .font(.system(size: 17))
-                .foregroundStyle(.white)
+                .font(.body)
+                .foregroundStyle(.primary)
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if isTopHit {
                 Text("Open")
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Color(red: 235 / 255, green: 235 / 255, blue: 245 / 255).opacity(0.75))
+                    .foregroundStyle(.secondary)
                     .padding(.horizontal, 9)
                     .frame(height: 24)
-                    .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 7))
+                    .background(.quaternary, in: RoundedRectangle(cornerRadius: 7))
                     .accessibilityHidden(true)
             }
         }
         .padding(.leading, 8)
         .padding(.trailing, 12)
         .frame(minHeight: 52)
-        .background(isTopHit ? Color.white.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 16))
+        .background(isTopHit ? Color.accentColor.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 16))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
     }
@@ -191,9 +183,9 @@ private struct ResultRow: View {
     /// Matched characters in semibold, the rest regular.
     private var attributed: AttributedString {
         var text = AttributedString(title)
-        text.font = .system(size: 17)
+        text.font = .body
         for range in results.matchedRanges(in: title) {
-            if let bold = Range(range, in: text) { text[bold].font = .system(size: 17, weight: .semibold) }
+            if let bold = Range(range, in: text) { text[bold].font = .body.weight(.semibold) }
         }
         return text
     }

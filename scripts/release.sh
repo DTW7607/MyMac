@@ -26,8 +26,8 @@ FLAGS=() ASSETS=()
 if [[ "$WHAT" == iphone ]]; then
   FLAGS+=(--latest=false)
 else
-  [[ -f "$OUT/LazyRemote.dmg" && -f "$OUT/LazyRemote-$VERSION.dmg" ]] || { echo "Build the DMG first: scripts/release-mac.sh"; exit 1; }
-  ASSETS=("$OUT/LazyRemote.dmg" "$OUT/LazyRemote-$VERSION.dmg")
+  [[ -f "$OUT/MyMac.dmg" && -f "$OUT/MyMac-$VERSION.dmg" ]] || { echo "Build the DMG first: scripts/release-mac.sh"; exit 1; }
+  ASSETS=("$OUT/MyMac.dmg" "$OUT/MyMac-$VERSION.dmg")
 fi
 
 git tag "$TAG"

@@ -9,13 +9,39 @@ import SwiftUI
 final class ServerViewModel {
     private(set) var status: RemoteServer.Status = .stopped
     private(set) var devices: [PairedDevice] = []
-    private(set) var isAccessibilityTrusted = KeyInjector.isTrusted
+    let permissions = PermissionCenter()
+    @ObservationIgnored private var settingsWindow: NSWindow?
+    var addingAction = false
+    var canAuthorize: Bool { approvedDevices.contains { $0.scope != nil } }
+
+    func openSettings(authorize: Bool = false) {
+        if settingsWindow == nil {
+            let window = NSWindow(contentViewController: NSHostingController(rootView: ControlSettings(model: self)))
+            window.title = String(localized: "MyMac Settings")
+            window.styleMask = [.titled, .closable, .miniaturizable]
+            window.isReleasedWhenClosed = false
+            window.setFrameAutosaveName("LazyRemoteSettings")
+            window.center()
+            settingsWindow = window
+        }
+        guard let window = settingsWindow else { return }
+        NSApp.activate()
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()
+        if authorize && canAuthorize && window.attachedSheet == nil {
+            addingAction = true
+        }
+    }
+
+    var isAccessibilityTrusted: Bool { permissions.accessibility }
     private(set) var isResettingTrust = false
     private(set) var trustResetError: String?
 
     private static let enabledKey = "serverEnabled"
 
     private let server = RemoteServer()
+    var control: MacControl { server.system }
     private var enabled: Bool
     private var launchAtLogin = LaunchAtLogin.isEnabled
     private var activity: NSObjectProtocol?
@@ -43,12 +69,12 @@ final class ServerViewModel {
 
     var statusText: String {
         switch status {
-        case .stopped: "Off"
-        case .advertising: "Ready"
-        case .poweredOff: "Bluetooth is off"
-        case .unauthorized: "Bluetooth access denied"
-        case .unsupported: "Bluetooth LE not supported"
-        case .failed(let message): "Error: \(message)"
+        case .stopped: String(localized: "Off")
+        case .advertising: String(localized: "Ready")
+        case .poweredOff: String(localized: "Bluetooth is off")
+        case .unauthorized: String(localized: "Bluetooth access denied")
+        case .unsupported: String(localized: "Bluetooth LE not supported")
+        case .failed(let message): String(localized: "Error: \(localizedMessage(message))")
         }
     }
 
@@ -62,9 +88,9 @@ final class ServerViewModel {
 
     var clientText: String {
         switch connectedCount {
-        case 0: "No devices connected"
-        case 1: "1 device connected"
-        default: "\(connectedCount) devices connected"
+        case 0: String(localized: "No devices connected")
+        case 1: String(localized: "1 device connected")
+        default: String(localized: "\(connectedCount) devices connected")
         }
     }
 
@@ -98,8 +124,11 @@ final class ServerViewModel {
 
         observeSystemEvents()
 
-        if !isAccessibilityTrusted {
-            KeyInjector.requestTrust()
+        if !permissions.ready && !UserDefaults.standard.bool(forKey: "permissionGuideShown") {
+            DispatchQueue.main.async { [weak self] in
+                self?.permissions.show()
+                UserDefaults.standard.set(true, forKey: "permissionGuideShown")
+            }
         }
         if enabled {
             start()
@@ -122,10 +151,10 @@ final class ServerViewModel {
             guard let self else { return }
             let alert = NSAlert()
             alert.alertStyle = .warning
-            alert.messageText = "Forget all devices?"
-            alert.informativeText = "All saved phone approvals will be removed and connected devices will lose access. Reconnect each phone and select Allow on this Mac to pair again. Your Mac identity and app settings will be kept."
-            alert.addButton(withTitle: "Cancel").keyEquivalent = "\r"
-            let forgetButton = alert.addButton(withTitle: "Forget All Devices")
+            alert.messageText = String(localized: "Forget all devices?")
+            alert.informativeText = String(localized: "All saved phone and watch approvals will be removed and connected devices will lose access. Reconnect each device and select Allow on this Mac to pair again. Your Mac identity and app settings will be kept.")
+            alert.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = "\r"
+            let forgetButton = alert.addButton(withTitle: String(localized: "Forget All Devices"))
             forgetButton.keyEquivalent = ""
             forgetButton.hasDestructiveAction = true
             NSApplication.shared.activate()
@@ -141,16 +170,11 @@ final class ServerViewModel {
         guard let trustResetError else { return }
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = "Pairing reset failed"
-        alert.informativeText = trustResetError
-        alert.addButton(withTitle: "OK")
+        alert.messageText = String(localized: "Pairing reset failed")
+        alert.informativeText = localizedMessage(trustResetError)
+        alert.addButton(withTitle: String(localized: "OK"))
         NSApplication.shared.activate()
         alert.runModal()
-    }
-
-    func openAccessibilitySettings() {
-        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") else { return }
-        NSWorkspace.shared.open(url)
     }
 
     func showAbout() {
@@ -176,6 +200,17 @@ final class ServerViewModel {
     }
 
     private func observeSystemEvents() {
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.permissions.refresh() }
+        }
+        NotificationCenter.default.addObserver(
+            forName: MacControl.volumeFeedback, object: nil, queue: .main
+        ) { note in
+            guard let level = note.object as? Int else { return }
+            MainActor.assumeIsolated { VolumeIndicator.shared.show(level) }
+        }
         // Sleep tears the listener down, so rebuild it rather than reporting a dead port.
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didWakeNotification,
@@ -205,6 +240,6 @@ final class ServerViewModel {
     }
 
     private func refreshAccessibility() {
-        isAccessibilityTrusted = KeyInjector.isTrusted
+        permissions.refresh()
     }
 }

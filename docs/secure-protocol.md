@@ -1,4 +1,6 @@
-# LazyRemote Secure Protocol v2
+# MyMac Secure Protocol v2
+
+The original `LazyRemote` handshake and key derivation labels are part of the wire protocol. Keep them unchanged across app renames.
 
 Canonical specification of the current implementation, not a claim of independent
 security certification or completed hardware validation. The wire formats are
@@ -11,16 +13,17 @@ implemented in [RemoteClient](../Sources/RemoteClientCore/RemoteClient.swift) an
 
 ## Scope and Threat Model
 
-The iPhone is the BLE central and protocol client; the Mac is the BLE peripheral
+The iPhone and Apple Watch are independent BLE centrals. The Mac is the BLE peripheral
 and protocol server. Application-level encryption replaces the old plaintext
 transport. There is no dependency on OS BLE bonding, no system pairing prompt in
 this flow, and no legacy fallback. BLE permissions are ordinary `.writeable`;
 security comes from the protocol, not from ATT encryption-required permissions.
 
-First pairing is Allow-only trust on first use (TOFU). The Mac owner approves the
-presented identity, and the client pins the Mac after encrypted approval. There
-is no independently compared fingerprint, pairing code, or authenticated
-out-of-band channel. A device name is self-asserted, not proof of identity.
+First pairing uses trust on first use (TOFU). The Mac owner approves the
+presented identity, and the client pins the Mac after encrypted approval.
+For system controls, compare the ten uppercase hex digits on both screens
+before Allow (first five bytes of SHA256(clientIdentity32 + serverIdentity32)).
+The comparison is manual. Legacy peers have no code. Device names are self-asserted.
 **First pairing is not MITM-proof:** an active attacker can substitute identities
 and establish separate sessions. Signatures prove possession of the identity
 keys presented in the handshake, not that an unpinned identity belongs to the
@@ -32,8 +35,11 @@ is contingent on no successful MITM and destruction of ephemeral/session secrets
 the Swift code drops references, but does not promise explicit memory zeroization.
 Compromised endpoints, malicious approved peers, denial of service, traffic timing,
 BLE advertisements, identity public keys, and handshake/frame metadata are outside
-the confidentiality guarantee. Approval authorizes key, pointer, and text injection
-into whichever application receives the Mac's events.
+the confidentiality guarantee. Phone input approval authorizes key, pointer, and
+text injection into whichever application receives the Mac's events. System
+approval includes controls available with the phone locked. Every device with system
+approval can run any current or future Mac shortcut. Local scripts require
+device-specific grants. Both run with the Mac user's privileges.
 
 ## BLE Surface
 
@@ -42,9 +48,23 @@ into whichever application receives the Mac's events.
 | Service | `CD7662C9-9F43-489F-BDD2-9E82E334D46B` | Advertised by Mac |
 | Secure control | `64B1C682-BC10-48CF-93F5-8242F02396DD` | Client write with response; server notify |
 | Secure input | `3F728627-E19A-4DF6-84CB-81E06DA0C7E9` | Client write with/without response |
+| System controls v1 | `CD8B3751-BD8A-4019-A62A-436D5CCED4F2` | Static read-only marker, byte 1 |
+| Profile-aware Wi-Fi scan | `9586D9DC-F22F-49C0-A653-231F66B2474B` | Static read-only marker, byte 1 |
+| Wi-Fi details | `60CFD98E-F10D-4ECF-895F-F45C9F70556B` | Static read-only marker, byte 1 |
+| Native network controls and action paging | `26C518B7-E13C-430B-BBF7-BDC2A5D698B8` | Static read-only marker, byte 1 |
+
+Local development builds can set `LAZY_ISOLATED_BUILD = YES` in the ignored
+Debug configuration on both ends. This selects only service UUID
+`7B97917D-AC8A-4C97-972E-F86859DF714E` for advertising and discovery.
+All characteristics, wire bytes and checks are identical. No cross-service
+fallback is allowed. Use distinct development bundle IDs and a distinct widget
+group. In this mode the Mac prefixes its Keychain services with the development
+bundle ID (`.server.security`, `.system.v1`). It must never import the release
+identity or approvals. Phone and watch use the separate development app
+containers and Keychain access groups. Pair these builds independently.
 
 The client subscribes to control notifications before sending ClientHello. The
-server allocates peer state on subscription. Reads are unsupported. Writes must
+server allocates peer state on subscription. Only the marker is readable. Writes must
 have ATT offset zero. Missing secure characteristics or required properties fail
 with an update-required status. Legacy plaintext characteristics and text-chunk
 helpers have been removed; these endpoints never publish or accept that transport.
@@ -59,6 +79,7 @@ Random fields are 32 bytes. Handshake version is the byte `0x02`.
 | Message | Exact bytes | Length |
 | --- | --- | --- |
 | ClientHello | `[2, 1] + clientIdentity32 + clientEphemeral32 + clientRandom32` | 98 |
+| Automation ClientHello | `[2, 4] + automationIdentity32 + clientEphemeral32 + clientRandom32` | 98 |
 | Unsigned ServerHello | `[2, 2] + serverIdentity32 + serverEphemeral32 + serverRandom32` | 98 |
 | ServerHello | `unsignedServerHello + serverSignature64` | 162 |
 | ClientFinish | `[2, 3] + clientSignature64 + encryptedClientFinish29` | 95 |
@@ -262,14 +283,138 @@ count over 4096 or an insert over 4096 bytes (`oversized`), an empty edit or inv
 (`malformed`), and tag 13 on the control lane (`wrongPhase`). A Mac without tag 13 fails
 the session on the unknown tag, so release both apps together.
 
+### System controls v1
+
+| Tag | Payload after tag | Plaintext size | Lane |
+| --- | --- | --- | --- |
+| 14 identify | ControlIdentity | 2..3001 | clientControl |
+| 15 request | requestID8 + MacAction | 10..3009 | clientControl |
+| 16 result | requestID8 + MacResult | 10..3009 | serverControl |
+| 17 snapshot | MacSnapshot | 2..3001 | serverControl |
+
+Each object is 1..3000 UTF-8 bytes. The exact schema is
+[SystemControl.swift](../Sources/RemoteProtocol/SystemControl.swift). Use Swift
+Codable with JSONEncoder sortedKeys and withoutEscapingSlashes, no whitespace,
+UUID strings, base64 Data and omitted nil properties. Decoding requires identical
+re-encoding. An enum has one case key with a labeled object as its value, e.g.
+`{"volume":{"percent":30}}` or `{"lock":{}}`. Keep the existing control record
+and frame limits, ID byte order and all historical reservations.
+
+The marker advertises a capability only. It carries no secrets or commands.
+When present, send tag 14 in place of tag 4 at clientControl sequence 1, once
+after key confirmation. Without it a foreground phone may use secure-v2 input
+only. Watch and automation require the marker. An input-only peer gets no
+snapshots or system actions. An existing input-only approval requires explicit
+Allow to upgrade. A scoped peer cannot silently switch scope or alias or revert
+to tag 4. The CLI test option `--allow-new` excludes system identities.
+
+ControlIdentity carries a 1..128-byte name and scope. Only `phone` carries a
+32-byte automationKey. The foreground phone generates a separate Ed25519 key per
+Mac. The Mac stores this public key and scope on the trusted phone entry. Neither
+the public key nor its alias may be reused by another entry. The phone stores the
+alias private key, foreground public key, pinned Mac public key and activation
+flag under the transport UUID in `com.altay.lazyremote.automation.v1` with
+AfterFirstUnlockThisDeviceOnly. Activation follows encrypted approval and
+foreground pin persistence. The primary private key stays WhenUnlockedThisDeviceOnly.
+The watch uses its own primary key and separate approval.
+
+Automation uses hello role byte 4 in the signed transcript with both pins
+required. The server looks up the approved phone for this transport, checks
+its alias and denial state, and repeats these checks on encrypted identify
+with scope `automation`. No pairing or new trust is available through this path.
+All other hello bytes, Finish messages, record roles and derivations stay the
+same. Removal of the owning phone revokes its automation access. Forget Mac
+also deletes the local alias. If a fresh alias no longer matches a retained
+Mac approval, remove the old phone entry on the Mac before pairing again.
+
+An already approved phone session can stay subscribed while the app is
+backgrounded. Release any held input and turn off Spotlight observation.
+This retained session receives status only. A real background request first
+closes it and connects using the separately enrolled automation identity.
+If the physical connection survives and no such request intervenes, returning
+to the foreground resumes input on the same session and sequence counters.
+Disconnection always discards this state and requires a new handshake.
+
+| Capability | phone | automation | watch |
+| --- | --- | --- | --- |
+| Input and Spotlight | Yes | No | No |
+| Network details | Yes | No | No |
+| Full scan, join arbitrary SSID, supply custom input | Yes | Yes | No |
+| Status, lock, volume, Wi-Fi power, list/join nearby known networks, list/run shortcuts and granted scripts | Yes | Yes | Yes |
+
+Validate at both endpoints. Volume is 0..100, SSID is 1..32 UTF-8 bytes,
+password at most 256 bytes, neither may contain NUL. Omitted join password
+in `join` requests a protected network using Mac-managed credentials. An
+explicit empty password requests an open network. A nonempty password passes
+only to CoreWLAN, never as a process argument.
+
+The additional read-only profile scan marker allows a phone or automation
+client to request `{"scanKnown":{}}` on the encrypted request lane. The Mac can
+add `"known":true` to a visible network when its SSID bytes and security match
+a saved profile. No offline profile list or credentials are sent. The flag
+confers no authority. The original `scan` response omits this field, and a
+client without the additional marker uses the original scan to preserve
+canonical encoding compatibility. Both forms are unavailable to watches.
+
+Only a foreground phone that discovers the Wi-Fi details marker may issue
+a networkDetails(ssid:) request. Tag 16 may include networkDetails only for
+that request. Match raw SSID bytes, report radio fields for a visible network,
+and include IPv4 and DNS fields only for the currently associated Wi-Fi
+interface. Never include credentials, other interfaces or this data in
+snapshots. All previous requests and replies retain their encoding.
+
+Require the native controls marker before sending these additional actions.
+The encrypted lane and request IDs are unchanged.
+
+- `knownNetworks` lists visible matches to Mac profiles only. `joinKnown(ssid:)`
+  requires a fresh matching profile and nearby network. Watch can use both.
+- `joinAutomatic(ssid:)` detects the security type on the Mac. Reject open
+  namesakes of protected profiles. Avoid SSID-only association when both open
+  and secured candidates are present. For protected networks, ask macOS to
+  join using its saved credentials. Verify association before returning success.
+  Unknown protected networks can request interactive password entry. A failed
+  saved association must not be interpreted as a missing credential.
+- `actions` returns a UUID-ordered page. If `truncated` is true, request
+  `actionPage(after:)` using the last UUID. Resolve scripts for this owner on
+  every page. Recheck membership in the local Shortcuts library before launch.
+
+The original `presets`, `save`, `delete`, `connect` and NetworkPreset shapes
+are reserved for decoding historical requests. They cannot access the old
+store or change Wi-Fi. Permitted historical requests return a failure.
+
+Script grants bind a UUID to the approved device entry (the phone entry for
+automation). Watch sends no dynamic input. Script content must still match
+the registered SHA-256 digest. Every shortcut UUID in the Mac library is
+available to all approved system identities, including existing approvals.
+Old device-bound IDs can still refer to that device's shortcut with the
+original input/output settings. UTF-8 stdin and
+returned stdout are bounded to 2048 bytes each, subject to JSON limits. No
+remote path, script source or interpreter arguments are accepted.
+
+Only approved peers may send requests. Nonzero UInt64 request IDs increase
+strictly per session. One request may execute per peer. Reject an unmatched
+result or repeated ID. Recheck session, revocation and a 10-second dispatch
+deadline before starting queued work. Revocation cannot undo work already
+started. The client waits up to 12 seconds to connect and 20 seconds after
+queueing. Local processes have a 12-second timeout. Never replay on reconnect.
+Results carry `completed`, `sent`, `denied`, `failed` or `unknown`. Lock only
+acknowledges event posting. Losing a pending receipt leaves the outcome unknown.
+
+The Mac samples status once a second while scoped peers are approved. Push
+changes and a 300-second refresh when the peer is idle with no queued
+notifications. Clients cache only the last snapshot, Mac name and timestamp
+in their local widget group. A received revocation or Forget clears the cache.
+An offline device may retain the last reading. No password, script input,
+command output or key is placed in the widget group.
+
 ## Approval, Trust, and Recovery
 
 1. Client subscribes and sends ClientHello; server sends signed ServerHello.
 2. Client verifies the pin/signature and sends signed ClientFinish with encrypted
    confirmation; server verifies both and sends encrypted ServerFinish.
-3. Client verifies ServerFinish and sends its encrypted device name. Only now may
+3. Client verifies ServerFinish and sends its encrypted name or identity. Only now may
    the Mac expose a pending approval entry. A hello alone cannot request Allow.
-4. A known signing key not blocked in memory is approved after its saved name and
+4. A known signing key with matching scope and no block is approved after its saved name and
    transport association update succeeds. Otherwise the server sends pending and
    the owner must select Allow within 300 seconds.
 5. Allow persists trust before sending approved. The client persists the Mac's pin
@@ -396,8 +541,9 @@ Client failures clear session, assemblies, queued events, pending motion, and te
 receipt state, cancel the connection, and remain failed until explicit recovery.
 Ordinary disconnect while running reconnects to the same peripheral and performs
 a fresh handshake; no session is resumed. A saved peripheral can be retrieved
-without scanning. Core Bluetooth connect itself has no application timeout here;
-setup timers start after didConnect. Radio/authorization changes clear volatile
+without scanning. A five-second connect timeout switches to a service scan
+restricted to the saved peripheral when one exists. Setup timers start after
+didConnect. Radio/authorization changes clear volatile
 state. The Mac UI rebuilds the listener on wake when enabled. Server stop/state
 loss clears peers; persistent trust survives, but process restart loses transient
 denial sets. The phone manages one active Mac at a time. Neither stable transport
@@ -416,6 +562,11 @@ Do not treat earlier plaintext hardware tests as secure-v2 validation or change
 the iOS export declaration automatically without that review.
 
 The following gates remain open; none is marked complete by a build or cleanup:
+
+- System controls on physical hardware, including code comparison, role changes,
+  locked background reconnect, watch independence, widget freshness, credential
+  privacy, revocation during execution and loss of receipts. See the
+  [feature checklist](features/system_control/plan.md).
 
 - Spotlight results mirror on hardware: the panel host and AX identifiers
   (`SpotlightSearchField`, `ResultCell`) were found on one macOS version only, and

@@ -13,20 +13,23 @@ public final class SecureHandshake {
     private let nonce = SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }
     private let role: SecureRole
     private let pinnedPeer: Data?
+    private let automation: Bool
     private var phase: Phase = .fresh
     private var clientHello = Data()
     private var transcript = Data()
     private var session: SecureSession?
 
-    public init(identity: Curve25519.Signing.PrivateKey, role: SecureRole, pinnedPeer: Data? = nil) {
+    public init(identity: Curve25519.Signing.PrivateKey, role: SecureRole, pinnedPeer: Data? = nil, automation: Bool = false) {
         self.identity = identity
         self.role = role
+        self.automation = automation
         self.pinnedPeer = pinnedPeer
     }
 
     public func start() throws -> Data {
         guard role == .client, phase == .fresh else { throw SecureError.wrongPhase }
-        clientHello = hello(roleByte: 1)
+        guard !automation || pinnedPeer != nil else { throw SecureError.identityChanged }
+        clientHello = hello(roleByte: automation ? 4 : 1)
         phase = .clientHello
         return clientHello
     }
@@ -34,7 +37,8 @@ public final class SecureHandshake {
     public func receiveClientHello(_ message: Data) throws -> Data {
         guard role == .server, phase == .fresh else { throw SecureError.wrongPhase }
         phase = .failed
-        let peer = try parseHello(message, roleByte: 1)
+        guard !automation || pinnedPeer != nil else { throw SecureError.identityChanged }
+        let peer = try parseHello(message, roleByte: automation ? 4 : 1)
         try checkPin(peer.identity)
         let serverHello = hello(roleByte: 2)
         transcript = Data("LazyRemote/handshake/v2".utf8) + message + serverHello

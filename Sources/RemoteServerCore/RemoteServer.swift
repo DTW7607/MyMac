@@ -35,6 +35,13 @@ public final class RemoteServer: NSObject, @unchecked Sendable {
         var publicKey: Data?
         var name: String?
         var trustedID: UUID?
+        var profile: ControlIdentity?
+        var automation = false
+        var code: String?
+        var lastRequest: UInt64 = 0
+        var executing = false
+        var snapshot: MacSnapshot?
+        var lastSnapshotAt: TimeInterval = 0
         var approved = false
         var closing = false
         var pendingSince: TimeInterval?
@@ -61,6 +68,8 @@ public final class RemoteServer: NSObject, @unchecked Sendable {
     private let queue = DispatchQueue(label: "remote.server")
     private let log = RemoteLog(category: "server")
     private let serviceName: String
+    public let system: MacControl
+    private var readingStatus = false
     private let injector = KeyInjector()
     private let pointer = PointerInjector()
     private let trust: PeerTrustStore
@@ -86,9 +95,12 @@ public final class RemoteServer: NSObject, @unchecked Sendable {
         keyStore: (any SecureKeyStore)? = nil
     ) {
         self.serviceName = serviceName
+        let namespace = RemoteService.isolated ? Bundle.main.bundleIdentifier : "com.altay.lazyremote"
+        guard let namespace, !namespace.isEmpty else { preconditionFailure("Missing Mac bundle identifier") }
         self.trust = PeerTrustStore(store: keyStore ?? KeychainSecureKeyStore(
-            service: "com.altay.lazyremote.server.security"
+            service: namespace + ".server.security"
         ))
+        self.system = MacControl(vault: KeychainSecureKeyStore(service: namespace + ".system.v1"))
         super.init()
     }
 
@@ -146,7 +158,7 @@ public final class RemoteServer: NSObject, @unchecked Sendable {
             }
             do {
                 let trusted = try self.trust.approve(
-                    publicKey: publicKey, name: name, transportID: peer.central.identifier
+                    publicKey: publicKey, name: name, transportID: peer.central.identifier, profile: peer.profile
                 )
                 self.deniedKeys.remove(publicKey)
                 self.deniedIDs.remove(trusted.id)
@@ -172,7 +184,7 @@ public final class RemoteServer: NSObject, @unchecked Sendable {
                 if let trusted = try self.trust.peers().first(where: { $0.id == id }) {
                     self.deniedKeys.insert(trusted.publicKey)
                     affected = self.peers.values.filter {
-                        $0.publicKey == trusted.publicKey || $0.pendingID == id
+                        $0.publicKey == trusted.publicKey || $0.trustedID == id || $0.pendingID == id
                     }
                 }
                 try self.trust.forget(id)
@@ -270,7 +282,16 @@ public final class RemoteServer: NSObject, @unchecked Sendable {
             properties: [.write, .notify], value: nil, permissions: [.writeable]
         )
         let service = CBMutableService(type: RemoteService.uuid, primary: true)
-        service.characteristics = [control, input]
+        // A constant capability marker. All commands still require encrypted control records.
+        let marker = CBMutableCharacteristic(type: RemoteService.systemV1, properties: .read,
+                                             value: Data([1]), permissions: .readable)
+        let profileScan = CBMutableCharacteristic(type: RemoteService.profileScan, properties: .read,
+                                                  value: Data([1]), permissions: .readable)
+        let native = CBMutableCharacteristic(type: RemoteService.nativeControls, properties: .read,
+                                             value: Data([1]), permissions: .readable)
+        let details = CBMutableCharacteristic(type: RemoteService.networkDetails, properties: .read,
+                                              value: Data([1]), permissions: .readable)
+        service.characteristics = [control, input, marker, profileScan, native, details]
         self.control = control
         manager.removeAllServices()
         manager.add(service)
@@ -317,7 +338,7 @@ public final class RemoteServer: NSObject, @unchecked Sendable {
     }
 
     private func receive(_ value: Data, input: Bool, from peer: Peer) throws {
-        guard !trustResetBlocked, !peer.closing, !input || peer.approved else { throw SecureError.wrongPhase }
+        guard !trustResetBlocked, !peer.closing, !input || (peer.approved && peer.profile?.scope != .watch && !peer.automation) else { throw SecureError.wrongPhase }
         let now = ProcessInfo.processInfo.systemUptime
         peer.lastActive = now
         let complete: (kind: SecureFrameKind, id: UInt64, data: Data)?
@@ -368,12 +389,25 @@ public final class RemoteServer: NSObject, @unchecked Sendable {
             }
             let pinned = try trust.peer(for: peer.central.identifier)
             log.info("clientHello phone=\(RemoteLog.id(peer.central.identifier)) pinnedPhone=\(pinned != nil)")
+            let serverKey = try trust.identity()
+            peer.automation = complete.data.starts(with: [2, 4])
+            if peer.automation {
+                guard let pinned, pinned.scope == .phone, pinned.automationKey != nil,
+                      !deniedIDs.contains(pinned.id), !deniedKeys.contains(pinned.publicKey)
+                else { throw SecureError.identityChanged }
+                peer.trustedID = pinned.id
+            }
             let handshake = SecureHandshake(
-                identity: try trust.identity(), role: .server, pinnedPeer: pinned?.publicKey
+                identity: serverKey, role: .server,
+                pinnedPeer: peer.automation ? pinned?.automationKey : pinned?.publicKey,
+                automation: peer.automation
             )
             let reply = try handshake.receiveClientHello(complete.data)
             peer.handshake = handshake
             peer.publicKey = handshake.peerPublicKey
+            if let key = peer.publicKey {
+                peer.code = pairingCode(client: key, server: serverKey.publicKey.rawRepresentation)
+            }
             try enqueue(reply, kind: .serverHello, to: peer)
         case .clientFinish:
             guard let handshake = peer.handshake, peer.session == nil else {
@@ -389,24 +423,51 @@ public final class RemoteServer: NSObject, @unchecked Sendable {
                 throw SecureError.wrongPhase
             }
             let message = try SecureMessage(wire: session.open(complete.data, lane: .clientControl))
+            peer.session = session
             if peer.name != nil {
-                guard peer.approved, case .spotlightWatch(let isOn) = message else { throw SecureError.wrongPhase }
-                peer.session = session
+                guard peer.approved else { throw SecureError.wrongPhase }
+                if case .request(let id, let action) = message {
+                    try dispatch(id, action: action, from: peer)
+                    return
+                }
+                guard !peer.automation, peer.profile?.scope != .watch,
+                      case .spotlightWatch(let isOn) = message else { throw SecureError.wrongPhase }
                 peer.watchesSpotlight = isOn
                 if !isOn { pendingQuery = nil }
                 peer.sentSpotlight = .empty
                 updateSpotlightPolling()
                 return
             }
-            guard case .name(let name) = message else { throw SecureError.wrongPhase }
-            peer.session = session
+            let name: String
+            switch message {
+            case .name(let value) where !peer.automation:
+                name = value
+            case .identify(let profile) where (profile.scope == .automation) == peer.automation:
+                name = profile.name
+                peer.profile = profile
+            default: throw SecureError.wrongPhase
+            }
             peer.name = name
+            if peer.automation {
+                guard let owner = try trust.peer(for: peer.central.identifier),
+                      owner.id == peer.trustedID, owner.automationKey == publicKey,
+                      !deniedIDs.contains(owner.id), !deniedKeys.contains(owner.publicKey)
+                else { throw SecureError.identityChanged }
+                peer.approved = true
+                try send(.approved, to: peer)
+                reportDevices()
+                return
+            }
             let known = try trust.peer(publicKey: publicKey)
+            if let known, known.scope != nil {
+                guard known.scope == peer.profile?.scope, known.automationKey == peer.profile?.automationKey
+                else { throw SecureError.identityChanged }
+            }
             let phone = RemoteLog.id(peer.central.identifier)
-            if let trusted = known,
+            if let trusted = known, trusted.scope == peer.profile?.scope,
                !deniedKeys.contains(publicKey), !deniedIDs.contains(trusted.id) {
                 let updated = try trust.approve(
-                    publicKey: publicKey, name: name, transportID: peer.central.identifier
+                    publicKey: publicKey, name: name, transportID: peer.central.identifier, profile: peer.profile
                 )
                 peer.trustedID = updated.id
                 peer.approved = true
@@ -554,7 +615,65 @@ public final class RemoteServer: NSObject, @unchecked Sendable {
         reportDevices()
     }
 
+    private func dispatch(_ id: UInt64, action: MacAction, from peer: Peer) throws {
+        guard let scope = peer.profile?.scope, let owner = peer.trustedID, id > peer.lastRequest
+        else { throw SecureError.wrongPhase }
+        peer.lastRequest = id
+        guard action.permitted(for: scope) else {
+            try send(.result(id: id, value: .unauthorized), to: peer)
+            return
+        }
+        guard !peer.executing else {
+            try send(.result(id: id, value: MacResult(.failed, "Busy")), to: peer)
+            return
+        }
+        peer.executing = true
+        let transport = peer.central.identifier
+        let token = peer.pendingID
+        let expires = ProcessInfo.processInfo.systemUptime + 10
+        system.execute(action, owner: owner, allowed: { [weak self] in
+            guard let self else { return false }
+            return self.queue.sync {
+                guard let current = self.peers[transport] else { return false }
+                return current.pendingID == token && current.approved && !current.closing
+                    && !self.trustResetBlocked && !self.deniedIDs.contains(owner)
+                    && ProcessInfo.processInfo.systemUptime < expires
+            }
+        }) { [weak self] result in
+            guard let self else { return }
+            self.queue.async {
+                guard let current = self.peers[transport], current.pendingID == token,
+                      current.approved, !current.closing else { return }
+                current.executing = false
+                do { try self.send(.result(id: id, value: result), to: current) }
+                catch { self.fail(current) }
+            }
+        }
+    }
+
+    private func pollSystem() {
+        guard !readingStatus, peers.values.contains(where: { $0.approved && $0.profile != nil }) else { return }
+        readingStatus = true
+        system.snapshot { [weak self] state in
+            guard let self else { return }
+            self.queue.async {
+                self.readingStatus = false
+                let now = ProcessInfo.processInfo.systemUptime
+                for peer in Array(self.peers.values)
+                where peer.approved && !peer.closing && peer.profile != nil && !peer.executing
+                    && peer.notifications.isEmpty && (peer.snapshot != state || now - peer.lastSnapshotAt >= 300) {
+                    do {
+                        try self.send(.snapshot(state), to: peer)
+                        peer.snapshot = state
+                        peer.lastSnapshotAt = now
+                    } catch { self.fail(peer) }
+                }
+            }
+        }
+    }
+
     private func expirePeers() {
+        pollSystem()
         let now = ProcessInfo.processInfo.systemUptime
         for peer in Array(peers.values) {
             let controlExpired = peer.controlUpdated.map { now - $0 >= 10 } == true
@@ -584,7 +703,7 @@ public final class RemoteServer: NSObject, @unchecked Sendable {
             devices = try (trustResetBlocked ? [] : trust.peers()).map { trusted in
                 PairedDevice(
                     id: trusted.id, name: trusted.name, isApproved: true,
-                    isConnected: peers.values.contains { $0.trustedID == trusted.id && $0.approved && $0.session != nil }
+                    isConnected: peers.values.contains { $0.trustedID == trusted.id && $0.approved && $0.session != nil }, scope: trusted.scope
                 )
             }
         } catch {
@@ -595,7 +714,8 @@ public final class RemoteServer: NSObject, @unchecked Sendable {
         }
         devices += peers.values.compactMap { peer in
             guard !peer.approved, !peer.closing, peer.session != nil, let name = peer.name else { return nil }
-            return PairedDevice(id: peer.pendingID, name: name, isApproved: false, isConnected: false)
+            return PairedDevice(id: peer.pendingID, name: name, isApproved: false, isConnected: false,
+                                scope: peer.profile?.scope, code: peer.code)
         }
         devices.sort { ($0.isApproved ? 1 : 0, $0.name) < ($1.isApproved ? 1 : 0, $1.name) }
         let snapshot = devices

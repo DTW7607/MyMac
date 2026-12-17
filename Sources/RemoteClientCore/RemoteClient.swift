@@ -3,7 +3,7 @@ import Foundation
 import RemoteProtocol
 import RemoteSecurity
 
-#if canImport(UIKit)
+#if os(iOS)
 import UIKit
 #endif
 
@@ -28,6 +28,124 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
 
     /// Called on the main queue with what the Mac's Spotlight shows, while watching.
     public var onSpotlightResults: ((SpotlightResults) -> Void)?
+
+    public var onSnapshot: (@MainActor @Sendable (MacSnapshot?) -> Void)?
+    public var onPairingCode: (@MainActor @Sendable (String?) -> Void)?
+    private let automation = AutomationStore()
+    private var background = false
+    // A ready foreground session may continue receiving snapshots. It is
+    // never used to submit background actions or to establish new trust.
+    private var parkedPhone = false
+    private var heldInputs = HeldInputs()
+    private var watchingSpotlight = false
+    private var systemAvailable = false
+    private var nativeControls = false
+    private var canReadNetworkDetails = false
+    private var canScanProfiles = false
+    private var ownKey: Data?
+    private var pending: (id: UInt64, callback: @Sendable (MacResult) -> Void)?
+    private var scope: DeviceScope {
+        #if os(watchOS)
+        return .watch
+        #else
+        return background ? .automation : .phone
+        #endif
+    }
+
+    /// Called by the app lifecycle, never by the widget. Only an enrolled device
+    /// can initiate a background connection. A background request never pairs.
+    public func setBackground(_ enabled: Bool) {
+        queue.async {
+            if self.background != enabled {
+                #if os(watchOS)
+                // The watch has one identity. Preserve an authenticated session on wrist down.
+                if self.stage == .ready, let peripheral = self.peripheral {
+                    self.background = enabled
+                    self.report(.connected(Self.describe(peripheral)))
+                    return
+                }
+                #elseif os(iOS)
+                if self.stage == .ready, let peripheral = self.peripheral,
+                   self.systemAvailable && (enabled || self.parkedPhone) {
+                    if enabled {
+                        for release in self.heldInputs.releaseAll() { self.enqueueInput(release) }
+                        if self.watchingSpotlight {
+                            do {
+                                try self.enqueue(.message(.spotlightWatch(false)), control: true, type: .withResponse)
+                                self.watchingSpotlight = false
+                                self.pump()
+                            } catch { self.failSecurity(error) }
+                        }
+                        guard self.stage == .ready else { return }
+                    }
+                    self.parkedPhone = enabled
+                    self.background = enabled
+                    self.log.info(enabled ? "parked authenticated phone" : "resumed authenticated phone")
+                    self.report(.connected(Self.describe(peripheral)))
+                    return
+                }
+                #endif
+                self.stopOnQueue()
+                self.background = enabled
+            }
+            self.startOnQueue()
+        }
+    }
+
+    /// Only a real background action needs the separately pinned identity.
+    /// The main queue observes .stopped before the caller checks readiness.
+    public func prepareForAutomation() async {
+        await withCheckedContinuation { continuation in
+            queue.async {
+                if self.parkedPhone {
+                    self.stopOnQueue()
+                    self.startOnQueue()
+                }
+                DispatchQueue.main.async { continuation.resume() }
+            }
+        }
+    }
+
+    public func perform(_ action: MacAction) async -> MacResult {
+        await withCheckedContinuation { continuation in
+            queue.async {
+                guard self.stage == .ready else {
+                    continuation.resume(returning: MacResult(.failed, "Mac is not connected."))
+                    return
+                }
+                if case .networkDetails = action, !self.canReadNetworkDetails {
+                    continuation.resume(returning: MacResult(.failed, Self.updateRequired))
+                    return
+                }
+                guard self.systemAvailable, !action.requiresNativeControls || self.nativeControls else {
+                    continuation.resume(returning: MacResult(.failed, Self.updateRequired))
+                    return
+                }
+                guard !self.parkedPhone, action.permitted(for: self.scope) else {
+                    continuation.resume(returning: .unauthorized)
+                    return
+                }
+                guard self.pending == nil else {
+                    continuation.resume(returning: MacResult(.failed, "Another action is running."))
+                    return
+                }
+                do {
+                    let id = try self.allocateID()
+                    let request = action == .scanKnown && !self.canScanProfiles ? MacAction.scan : action
+                    try self.enqueue(.message(.request(id: id, action: request)), control: true, type: .withResponse)
+                    self.pending = (id, { continuation.resume(returning: $0) })
+                    let sessionID = self.generation
+                    self.queue.asyncAfter(deadline: .now() + 20) {
+                        guard self.generation == sessionID, self.pending?.id == id else { return }
+                        self.fail("No result received. Check the Mac before retrying.")
+                    }
+                    self.pump()
+                } catch {
+                    continuation.resume(returning: MacResult(.failed, "Invalid request or busy Bluetooth queue."))
+                }
+            }
+        }
+    }
 
     private enum Stage {
         case idle, connecting, services, characteristics, subscribing
@@ -93,9 +211,9 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
     private static let lastPeripheralKey = "lastPeripheral"
     private static let maximumFrames = 2048
     private static let maximumBytes = 64 * 1024
-    private static let updateRequired = "Update LazyRemote on both devices to use a secure connection."
+    private static let updateRequired = "Update MyMac on both devices to use a secure connection."
 
-    #if canImport(UIKit)
+    #if os(iOS)
     @MainActor
     #endif
     public convenience init(
@@ -105,7 +223,7 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
         self.init(deviceName: deviceName, defaults: defaults, keyStore: nil)
     }
 
-    #if canImport(UIKit)
+    #if os(iOS)
     @MainActor
     #endif
     public init(
@@ -167,6 +285,8 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
                 ?? self.defaults.string(forKey: Self.lastPeripheralKey).flatMap(UUID.init(uuidString:))
             self.stopOnQueue()
             do {
+                DispatchQueue.main.async { self.onSnapshot?(nil) }
+                if let selected { try self.automation.forget(selected) }
                 if let selected, let peer = try self.trust.peer(for: selected) {
                     try self.trust.forget(peer.id)
                 }
@@ -194,7 +314,7 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
 
     public func move(dx: Double, dy: Double) {
         queue.async {
-            guard self.stage == .ready, dx.isFinite, dy.isFinite else { return }
+            guard self.scope == .phone, self.stage == .ready, dx.isFinite, dy.isFinite else { return }
             self.pendingX = max(-32768, min(32767, self.pendingX + dx))
             self.pendingY = max(-32768, min(32767, self.pendingY + dy))
             self.pump()
@@ -218,7 +338,7 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
     /// other phases are sent reliably, since a lost one leaves an app stuck mid-scroll.
     public func scroll(dx: Double, dy: Double, phase: ScrollPhase) {
         queue.async {
-            guard self.stage == .ready, dx.isFinite, dy.isFinite else { return }
+            guard self.scope == .phone, self.stage == .ready, dx.isFinite, dy.isFinite else { return }
             switch phase {
             case .changed, .momentum:
                 self.scrollPhase = phase
@@ -239,7 +359,7 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
     /// Live typing: backspaces `delete` characters on the Mac, then types `insert`. Never retried.
     public func sendEdit(delete: Int, insert: String) {
         queue.async {
-            guard self.stage == .ready else { return }
+            guard self.scope == .phone, self.stage == .ready else { return }
             do {
                 let (frames, bytes) = try self.cost(.message(.textEdit(delete: delete, insert: insert)), type: .withResponse)
                 // Headroom keeps keys and pointer events queueable. A full queue (BLE stalled) drops the
@@ -259,7 +379,7 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
     /// still queued is replaced in place (keeping its order among keys).
     public func setSpotlightQuery(_ query: String) {
         queue.async {
-            guard self.stage == .ready else { return }
+            guard self.scope == .phone, self.stage == .ready else { return }
             do {
                 let payload = Payload.message(.spotlightQuery(query))
                 if let index = self.jobs.firstIndex(where: {
@@ -282,20 +402,22 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
     /// Ask the Mac to stream its Spotlight results. Send on only while the overlay is open.
     public func setSpotlightWatch(_ isOn: Bool) {
         queue.async {
-            guard self.stage == .ready else { return }
+            guard self.scope == .phone, self.stage == .ready else { return }
             do {
                 try self.enqueue(.message(.spotlightWatch(isOn)), control: true, type: .withResponse)
+                self.watchingSpotlight = isOn
                 self.pump()
             } catch { self.failSecurity(error) }
         }
     }
 
     private func enqueueInput(_ message: SecureMessage) {
-        guard stage == .ready else { return }
+        guard scope == .phone, stage == .ready else { return }
         do {
             try captureMove()
             try captureScroll()
             try enqueue(.message(message), control: false, type: .withResponse)
+            heldInputs.record(message)
             pump()
         } catch { failSecurity(error) }
     }
@@ -420,6 +542,17 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
     }
 
     private func resetConnection() {
+        pending?.callback(.disconnected)
+        pending = nil
+        ownKey = nil
+        parkedPhone = false
+        heldInputs = HeldInputs()
+        watchingSpotlight = false
+        systemAvailable = false
+        nativeControls = false
+        canReadNetworkDetails = false
+        canScanProfiles = false
+        DispatchQueue.main.async { self.onPairingCode?(nil) }
         generation = UUID()
         stageTimer = UUID()
         receiveTimer = UUID()
@@ -483,6 +616,16 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
     private func scan() {
         guard isRunning, stage == .idle, let manager, manager.state == .poweredOn else { return }
         let saved = defaults.string(forKey: Self.lastPeripheralKey).flatMap(UUID.init(uuidString:))
+        if background {
+            guard let saved else { fail("Open MyMac to pair first."); return }
+            do {
+                #if os(watchOS)
+                guard try trust.peer(for: saved) != nil else { throw SecureError.identityChanged }
+                #else
+                _ = try automation.credential(saved)
+                #endif
+            } catch { fail("Unlock and connect to your approved Mac first."); return }
+        }
         if !skipSavedPeripheral, let saved,
            let known = manager.retrievePeripherals(withIdentifiers: [saved]).first {
             log.info("using saved mac=\(RemoteLog.id(saved))")
@@ -518,12 +661,14 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
         }
     }
 
-    #if canImport(UIKit)
+    #if os(iOS)
     @MainActor
     #endif
     public static var localDeviceName: String {
-        #if canImport(UIKit)
+        #if os(iOS)
         return UIDevice.current.name
+        #elseif os(watchOS)
+        return "Apple Watch"
         #else
         return Host.current().localizedName ?? "Mac"
         #endif
@@ -568,6 +713,10 @@ extension RemoteClient: CBCentralManagerDelegate {
         advertisementData: [String: Any], rssi RSSI: NSNumber
     ) {
         guard central === manager, isRunning, stage == .idle else { return }
+        // Never redirect a pending automation to another nearby Mac.
+        if let selected = defaults.string(forKey: Self.lastPeripheralKey) {
+            guard selected == peripheral.identifier.uuidString else { return }
+        } else if background { return }
         log.info("discovered mac=\(RemoteLog.id(peripheral.identifier)) name=\(Self.describe(peripheral)) rssi=\(RSSI)")
         central.stopScan()
         connect(to: peripheral)
@@ -579,7 +728,6 @@ extension RemoteClient: CBCentralManagerDelegate {
             return
         }
         log.info("link connected mac=\(RemoteLog.id(peripheral.identifier)); discovering services")
-        defaults.set(peripheral.identifier.uuidString, forKey: Self.lastPeripheralKey)
         stage = .services
         armStageTimeout()
         peripheral.discoverServices([RemoteService.uuid])
@@ -618,7 +766,7 @@ extension RemoteClient: CBPeripheralDelegate {
         }
         stage = .characteristics
         armStageTimeout()
-        peripheral.discoverCharacteristics([RemoteService.secureInputUUID, RemoteService.secureControlUUID], for: service)
+        peripheral.discoverCharacteristics([RemoteService.secureInputUUID, RemoteService.secureControlUUID, RemoteService.systemV1, RemoteService.profileScan, RemoteService.nativeControls, RemoteService.networkDetails], for: service)
     }
 
     public func peripheral(
@@ -635,6 +783,17 @@ extension RemoteClient: CBPeripheralDelegate {
             fail(Self.updateRequired)
             return
         }
+        systemAvailable = service.characteristics?.contains { $0.uuid == RemoteService.systemV1 && $0.properties.contains(.read) } == true
+        nativeControls = service.characteristics?.contains {
+            $0.uuid == RemoteService.nativeControls && $0.properties.contains(.read)
+        } == true
+        canReadNetworkDetails = service.characteristics?.contains {
+            $0.uuid == RemoteService.networkDetails && $0.properties.contains(.read)
+        } == true
+        canScanProfiles = service.characteristics?.contains {
+            $0.uuid == RemoteService.profileScan && $0.properties.contains(.read)
+        } == true
+        guard systemAvailable || (!background && scope == .phone) else { fail(Self.updateRequired); return }
         stage = .subscribing
         report(.securing(Self.describe(peripheral)))
         armStageTimeout()
@@ -652,10 +811,18 @@ extension RemoteClient: CBPeripheralDelegate {
         }
         guard stage == .subscribing else { return }
         do {
-            let identity = try trust.identity()
-            let pin = try trust.peer(for: peripheral.identifier)?.publicKey
-            let handshake = SecureHandshake(identity: identity, role: .client, pinnedPeer: pin)
-            log.info("sending clientHello pinnedMac=\(pin != nil)")
+            let handshake: SecureHandshake
+            if scope == .automation {
+                let credential = try automation.credential(peripheral.identifier)
+                handshake = SecureHandshake(identity: credential.identity, role: .client,
+                                            pinnedPeer: credential.pin, automation: true)
+            } else {
+                let identity = try trust.identity()
+                ownKey = identity.publicKey.rawRepresentation
+                let pin = try trust.peer(for: peripheral.identifier)?.publicKey
+                if background && pin == nil { throw SecureError.identityChanged }
+                handshake = SecureHandshake(identity: identity, role: .client, pinnedPeer: pin)
+            }
             self.handshake = handshake
             stage = .serverHello
             armStageTimeout()
@@ -719,7 +886,22 @@ extension RemoteClient: CBPeripheralDelegate {
             self.handshake = nil
             stage = .approval
             armStageTimeout(300)
-            try enqueue(.message(.name(deviceName)), control: true, type: .withResponse)
+            let intro: SecureMessage
+            if systemAvailable {
+                guard let peerPublicKey else { throw SecureError.wrongPhase }
+                var key: Data?
+                if scope == .phone, let ownKey {
+                    key = try automation.enroll(peripheral.identifier, mac: peerPublicKey, owner: ownKey)
+                }
+                if let ownKey {
+                    let code = pairingCode(client: ownKey, server: peerPublicKey)
+                    DispatchQueue.main.async { self.onPairingCode?(code) }
+                }
+                intro = .identify(ControlIdentity(name: deviceName, scope: scope, automationKey: key))
+            } else {
+                intro = .name(deviceName)
+            }
+            try enqueue(.message(intro), control: true, type: .withResponse)
             pump()
             return
         }
@@ -736,16 +918,36 @@ extension RemoteClient: CBPeripheralDelegate {
             armStageTimeout(300)
             report(.awaitingApproval(Self.describe(peripheral)))
         case .approved:
+            if parkedPhone { return }
             guard stage == .approval || stage == .ready, let peerPublicKey else { throw SecureError.wrongPhase }
-            _ = try trust.approve(publicKey: peerPublicKey, name: Self.describe(peripheral), transportID: peripheral.identifier)
+            if scope != .automation {
+                _ = try trust.approve(publicKey: peerPublicKey, name: Self.describe(peripheral), transportID: peripheral.identifier)
+                if scope == .phone && systemAvailable {
+                    try automation.activate(peripheral.identifier, mac: peerPublicKey)
+                }
+                if !systemAvailable || defaults.string(forKey: Self.lastPeripheralKey) != peripheral.identifier.uuidString {
+                    DispatchQueue.main.async { self.onSnapshot?(nil) }
+                }
+                defaults.set(peripheral.identifier.uuidString, forKey: Self.lastPeripheralKey)
+            }
             stage = .ready
             stageTimer = UUID()
             report(.connected(Self.describe(peripheral)))
             pump()
+        case .snapshot(let state):
+            guard stage == .ready, systemAvailable else { throw SecureError.wrongPhase }
+            DispatchQueue.main.async { self.onSnapshot?(state) }
+        case .result(let id, let value):
+            guard stage == .ready, systemAvailable, let outstanding = pending,
+                  outstanding.id == id else { throw SecureError.wrongPhase }
+            pending = nil
+            outstanding.callback(value)
         case .revoked:
+            DispatchQueue.main.async { self.onSnapshot?(nil) }
             fail("Access was revoked on the Mac. Use Reconnect, then ask its owner to select Allow to pair again.")
         case .spotlightResults(let typed, let titles):
-            guard stage == .ready else { throw SecureError.wrongPhase }
+            if parkedPhone { return }
+            guard scope == .phone, stage == .ready else { throw SecureError.wrongPhase }
             let results = SpotlightResults(typed: typed, titles: titles)
             DispatchQueue.main.async { self.onSpotlightResults?(results) }
         default: throw SecureError.malformedMessage

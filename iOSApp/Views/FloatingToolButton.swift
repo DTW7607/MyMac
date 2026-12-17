@@ -53,7 +53,7 @@ struct FloatingToolButton: View {
     }
 
     private func button(docked: Bool) -> some View {
-        let size = docked ? 32 : Self.floatingSize
+        let size = docked ? 44 : Self.floatingSize
         return Image(systemName: glyph)
             .font(.system(size: docked ? 22 : 28))
             .foregroundStyle(docked ? Color.accentColor : Color.primary)
@@ -70,7 +70,7 @@ struct FloatingToolButton: View {
             .contentShape(Circle())
             .opacity(model.isConnected ? 1 : 0.5)
             .animation(.easeOut(duration: 0.2), value: docked)
-            .accessibilityLabel(label)
+            .accessibilityLabel(Text(localizedMessage(label)))
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { if model.isConnected { open() } }
     }

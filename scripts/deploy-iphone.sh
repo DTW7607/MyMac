@@ -5,7 +5,6 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-BUNDLE_ID="com.altay.lazyremote"
 DERIVED=".build/ios"
 
 if [[ -z "${DEVICE:-}" ]]; then
@@ -20,10 +19,11 @@ fi
 echo "Deploying to device $DEVICE"
 
 xcodegen generate
-xcodebuild -project MacRemote.xcodeproj -scheme RemoteDPad -configuration Debug \
+xcodebuild -project MyMac.xcodeproj -scheme MyMac-iOS -configuration Debug \
   -destination "id=$DEVICE" -derivedDataPath "$DERIVED" -allowProvisioningUpdates -quiet build
 
-APP=$(find "$DERIVED/Build/Products" -maxdepth 2 -name '*.app' -path '*iphoneos*' | head -1)
+APP="$DERIVED/Build/Products/Debug-iphoneos/MyMac.app"
+BUNDLE_ID=$(plutil -extract CFBundleIdentifier raw "$APP/Info.plist")
 xcrun devicectl device install app --device "$DEVICE" "$APP"
 xcrun devicectl device process launch --device "$DEVICE" --terminate-existing "$BUNDLE_ID"
 echo "Installed and launched $BUNDLE_ID. Ready for manual testing."

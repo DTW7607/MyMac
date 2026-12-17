@@ -1,0 +1,107 @@
+import Foundation
+import XCTest
+@testable import RemoteProtocol
+
+final class SystemControlTests: XCTestCase {
+    func testControlTagsAndBoundedPayloadRoundTrips() throws {
+        let profile = ControlIdentity(name: "Phone", scope: .phone, automationKey: Data(repeating: 7, count: 32))
+        var snapshot = MacSnapshot()
+        snapshot.power = .pluggedIn
+        snapshot.volume = 30
+        snapshot.ssid = "家庭网络"
+        let preset = NetworkPreset(name: "家", ssid: "家庭网络")
+        let actions: [MacAction] = [.status, .lock, .scan, .scanKnown, .knownNetworks, .joinKnown(ssid: "Home"),
+            .actionPage(after: UUID()), .joinAutomatic(ssid: "Guest"), .wifi(enabled: false), .presets, .actions,
+            .volume(percent: 30), .join(ssid: "新网络", password: "safe-test"),
+            .save(preset: preset, password: nil, create: true), .delete(id: preset.id, revision: preset.revision),
+            .connect(id: preset.id), .run(id: UUID(), input: #"{"name":"hello"}"#)]
+        for action in actions {
+            let message = SecureMessage.request(id: 0x0102030405060708, action: action)
+            let data = try message.encoded()
+            XCTAssertEqual(Array(data.prefix(9)), [15,1,2,3,4,5,6,7,8])
+            XCTAssertEqual(try SecureMessage(wire: data), message)
+        }
+        let messages: [SecureMessage] = [.identify(profile), .identify(.init(name: "watch", scope: .watch)),
+            .result(id: 1, value: MacResult(.completed, snapshot: snapshot)), .snapshot(snapshot)]
+        for (tag, message) in zip([14, 14, 16, 17] as [UInt8], messages) {
+            let data = try message.encoded()
+            XCTAssertEqual(data.first, tag)
+            XCTAssertEqual(try SecureMessage(wire: (Data([0]) + data).dropFirst()), message)
+            XCTAssertThrowsError(try SecureMessage(wire: data + Data([0])))
+        }
+    }
+
+    func testInvalidParametersRejectedOnBothEnds() throws {
+        for action: MacAction in [.volume(percent: -1), .volume(percent: 101),
+            .networkDetails(ssid: ""), .networkDetails(ssid: "bad\0"), .joinKnown(ssid: ""), .joinAutomatic(ssid: "bad\0"), .join(ssid: "", password: nil), .join(ssid: String(repeating: "哈", count: 11), password: nil),
+            .join(ssid: "x", password: "bad\0input"), .run(id: UUID(), input: String(repeating: "z", count: 2049))] {
+            XCTAssertThrowsError(try SecureMessage.request(id: 1, action: action).encoded())
+            let wire = try SecureMessage.encodePayload(15, action, id: 1)
+            XCTAssertThrowsError(try SecureMessage(wire: wire))
+        }
+        XCTAssertThrowsError(try SecureMessage.request(id: 0, action: .status).encoded())
+        XCTAssertThrowsError(try SecureMessage.identify(.init(name: "name", scope: .phone)).encoded())
+        XCTAssertThrowsError(try SecureMessage.identify(.init(name: "watch", scope: .watch, automationKey: Data())).encoded())
+        for tag in 14...17 {
+            XCTAssertThrowsError(try SecureMessage(wire: Data([UInt8(tag)])))
+        }
+    }
+
+    func testRejectAmbiguousControlJSON() {
+        let prefix = Data([15, 0, 0, 0, 0, 0, 0, 0, 1])
+        for document in [#"{"lock":{"ignored":true}}"#, #"{"volume":{"percent":0,"percent":30}}"#,
+                         #"{"lock":{},"status":{}}"#] {
+            XCTAssertThrowsError(try SecureMessage(wire: prefix + Data(document.utf8)))
+        }
+    }
+
+    func testIsolatedDiscoveryKeepsReleaseServiceStable() {
+        XCTAssertEqual(RemoteService.serviceID(isolated: false), "CD7662C9-9F43-489F-BDD2-9E82E334D46B")
+        XCTAssertEqual(RemoteService.serviceID(isolated: true), "7B97917D-AC8A-4C97-972E-F86859DF714E")
+    }
+
+    func testProfileAwareScanIsOptIn() throws {
+        var result = MacResult()
+        result.networks = [NearbyNetwork(ssid: "Home", rssi: -51, security: "WPA2")]
+        XCTAssertFalse(result.json.contains("known"))
+        result.networks = [NearbyNetwork(ssid: "Home", rssi: -51, security: "WPA2", known: true)]
+        let message = SecureMessage.result(id: 2, value: result)
+        XCTAssertEqual(try SecureMessage(wire: message.encoded()), message)
+        XCTAssertFalse(result.json.contains("password"))
+    }
+
+    func testDetailsArePhoneOnlyAndDoNotChangeOldResults() throws {
+        let action = MacAction.networkDetails(ssid: "Home")
+        XCTAssertTrue(action.permitted(for: .phone))
+        XCTAssertFalse(action.permitted(for: .watch))
+        XCTAssertFalse(action.permitted(for: .automation))
+        var result = MacResult()
+        XCTAssertEqual(result.json, #"{"status":"completed"}"#)
+        var info = NetworkDetails(ssid: "Home", connected: true)
+        info.channel = 36
+        info.address = "192.0.2.4"
+        result.networkDetails = info
+        for message in [SecureMessage.request(id: 1, action: action), .result(id: 1, value: result)] {
+            XCTAssertEqual(try SecureMessage(wire: message.encoded()), message)
+        }
+    }
+
+    func testCapabilities() {
+        let preset = NetworkPreset(name: "Home", ssid: "Home")
+        for action: MacAction in [.save(preset: preset, password: nil, create: false),
+                                  .delete(id: preset.id, revision: preset.revision)] {
+            XCTAssertTrue(action.permitted(for: .phone))
+            XCTAssertFalse(action.permitted(for: .automation))
+            XCTAssertFalse(action.permitted(for: .watch))
+        }
+        for action: MacAction in [.scan, .scanKnown, .joinAutomatic(ssid: "Guest"), .join(ssid: "Home", password: nil), .run(id: UUID(), input: "hello")] {
+            XCTAssertTrue(action.permitted(for: .automation))
+            XCTAssertFalse(action.permitted(for: .watch))
+        }
+        for action: MacAction in [.lock, .wifi(enabled: false), .status, .actions, .presets, .knownNetworks,
+                                  .joinKnown(ssid: "Home"), .actionPage(after: UUID()),
+                                  .connect(id: preset.id), .run(id: UUID(), input: nil)] {
+            XCTAssertTrue(action.permitted(for: .watch))
+        }
+    }
+}

@@ -22,7 +22,7 @@ func usage() -> Never {
 
       remotectl serve [--allow-new]
           Advertise over Bluetooth and press keys for approved devices.
-          --allow-new approves whatever connects, for testing.
+          --allow-new approves input-only clients for testing. Use the Mac app for system controls.
 
       remotectl send COMMAND [COMMAND ...]
           Find the Mac and send taps. Stands in for the iPhone.
@@ -135,7 +135,7 @@ case "serve":
             let link = device.isConnected ? "connected" : "offline"
             print("device: \(device.name) (\(device.shortID)) — \(approval), \(link)")
         }
-        for device in devices where !device.isApproved && allowNew {
+        for device in devices where !device.isApproved && allowNew && device.scope == nil {
             print("approving \(device.name) (\(device.shortID))")
             server.approve(device.id)
         }

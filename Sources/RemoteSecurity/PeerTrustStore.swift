@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 import Security
+import RemoteProtocol
 
 public protocol SecureKeyStore: AnyObject {
     func load(_ account: String) throws -> Data?
@@ -10,8 +11,10 @@ public protocol SecureKeyStore: AnyObject {
 
 public final class KeychainSecureKeyStore: SecureKeyStore {
     private let service: String
+    private let background: Bool
 
-    public init(service: String) {
+    public init(service: String, background: Bool = false) {
+        self.background = background
         self.service = service
     }
 
@@ -30,8 +33,9 @@ public final class KeychainSecureKeyStore: SecureKeyStore {
     public func save(_ data: Data, account: String) throws {
         let query = query(for: account)
         var attributes: [String: Any] = [kSecValueData as String: data]
-        #if os(iOS)
-        attributes[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        #if os(iOS) || os(watchOS)
+        attributes[kSecAttrAccessible as String] = background
+            ? kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly : kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         #endif
         let status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
         if status == errSecSuccess { return }
@@ -62,6 +66,8 @@ public struct TrustedPeer: Codable, Sendable, Equatable {
     public let publicKey: Data
     public var name: String
     public var transportID: UUID?
+    public var scope: DeviceScope?
+    public var automationKey: Data?
 
     public init(id: UUID, publicKey: Data, name: String, transportID: UUID?) {
         self.id = id
@@ -109,6 +115,11 @@ public final class PeerTrustStore {
             guard ids.insert(peer.id).inserted,
                   publicKeys.insert(peer.publicKey).inserted
             else { throw SecureError.malformedMessage }
+            guard peer.scope != .automation, (peer.scope == .phone) == (peer.automationKey != nil)
+            else { throw SecureError.malformedMessage }
+            if let key = peer.automationKey {
+                guard key.count == 32, publicKeys.insert(key).inserted else { throw SecureError.malformedMessage }
+            }
             if let transportID = peer.transportID {
                 guard transportIDs.insert(transportID).inserted else {
                     throw SecureError.malformedMessage
@@ -127,7 +138,7 @@ public final class PeerTrustStore {
         return try peers().first { $0.publicKey == publicKey }
     }
 
-    public func approve(publicKey: Data, name: String, transportID: UUID?) throws -> TrustedPeer {
+    public func approve(publicKey: Data, name: String, transportID: UUID?, profile: ControlIdentity? = nil) throws -> TrustedPeer {
         try validate(publicKey: publicKey, name: name)
         var peers = try peers()
         if let transportID,
@@ -135,8 +146,22 @@ public final class PeerTrustStore {
            pinned.publicKey != publicKey {
             throw SecureError.identityChanged
         }
-        let peer: TrustedPeer
+        guard !peers.contains(where: { $0.automationKey == publicKey }) else { throw SecureError.identityChanged }
+        if let profile {
+            guard profile.scope != .automation, profile.name == name else { throw SecureError.wrongPhase }
+            _ = try SecureMessage.identify(profile).encoded()
+            if let key = profile.automationKey {
+                guard key != publicKey, !peers.contains(where: {
+                    $0.publicKey == key || ($0.automationKey == key && $0.publicKey != publicKey)
+                }) else { throw SecureError.identityChanged }
+            }
+        }
+        var peer: TrustedPeer
         if let index = peers.firstIndex(where: { $0.publicKey == publicKey }) {
+            if let role = peers[index].scope {
+                guard role == profile?.scope, peers[index].automationKey == profile?.automationKey
+                else { throw SecureError.identityChanged }
+            }
             peers[index].name = name
             if let transportID { peers[index].transportID = transportID }
             peer = peers[index]
@@ -144,6 +169,9 @@ public final class PeerTrustStore {
             peer = TrustedPeer(id: UUID(), publicKey: publicKey, name: name, transportID: transportID)
             peers.append(peer)
         }
+        peer.scope = profile?.scope
+        peer.automationKey = profile?.automationKey
+        if let index = peers.firstIndex(where: { $0.id == peer.id }) { peers[index] = peer }
         try store.save(JSONEncoder().encode(peers), account: "peers-v2")
         return peer
     }

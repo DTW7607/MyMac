@@ -1,14 +1,19 @@
+import RemoteProtocol
 import Foundation
 
-/// A device the Mac has seen. Approved ones can inject key presses; the rest are
-/// waiting for the user to allow them from the menu bar.
+/// A pending or approved device. Its granted scope determines permitted actions.
 public struct PairedDevice: Identifiable, Sendable, Equatable {
   public let id: UUID
   public var name: String
   public var isApproved: Bool
   public var isConnected: Bool
 
-  public init(id: UUID, name: String, isApproved: Bool, isConnected: Bool) {
+  public var scope: DeviceScope?
+  public var code: String?
+
+  public init(id: UUID, name: String, isApproved: Bool, isConnected: Bool, scope: DeviceScope? = nil, code: String? = nil) {
+    self.scope = scope
+    self.code = code
     self.id = id
     self.name = name
     self.isApproved = isApproved

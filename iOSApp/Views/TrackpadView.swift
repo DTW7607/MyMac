@@ -170,6 +170,28 @@ private struct TrackpadSurface: UIViewRepresentable {
         }
 
         /// The pan keeps moving the cursor during a drag; taps stay exclusive so a drop never clicks.
+        // Let the system own the leading edge. A pan that starts on the pad
+        // moves the Mac pointer, even on iOS versions with full-width back swipes.
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                               shouldRequireFailureOf other: UIGestureRecognizer) -> Bool {
+            navigationController(for: other)?.interactivePopGestureRecognizer === other
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                               shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+            guard #available(iOS 26.0, *), gestureRecognizer is UIPanGestureRecognizer else { return false }
+            return navigationController(for: other)?.interactiveContentPopGestureRecognizer === other
+        }
+
+        private func navigationController(for recognizer: UIGestureRecognizer) -> UINavigationController? {
+            var responder: UIResponder? = recognizer.view
+            while let current = responder {
+                if let controller = current as? UINavigationController { return controller }
+                responder = current.next
+            }
+            return nil
+        }
+
         func gestureRecognizer(
             _ gestureRecognizer: UIGestureRecognizer,
             shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer

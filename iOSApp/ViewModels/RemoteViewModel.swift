@@ -13,7 +13,7 @@ final class RemoteViewModel {
     /// last matching list while a newer one loads.
     private(set) var spotlightCard: SpotlightResults?
 
-    private let client = RemoteClient()
+    private let client = SystemController.shared.client
     private let tuning = TrackpadTuning.bundled
     private let haptics = UIImpactFeedbackGenerator(style: .rigid)
     /// Bumped when the phone field must be cleared because an edit was dropped.
@@ -35,21 +35,21 @@ final class RemoteViewModel {
 
     var statusText: String {
         switch status {
-        case .stopped: "Off"
-        case .poweredOff: "Turn on Bluetooth"
-        case .unauthorized: "Allow Bluetooth in Settings"
-        case .unsupported: "Bluetooth not supported"
-        case .scanning: "Looking for your Mac…"
-        case .connecting(let name): "Connecting to \(name)…"
-        case .securing(let name): "Securing connection to \(name)…"
-        case .failed(let message): message
-        case .awaitingApproval(let name): "Allow this iPhone on \(name)"
+        case .stopped: String(localized: "Off")
+        case .poweredOff: String(localized: "Turn on Bluetooth")
+        case .unauthorized: String(localized: "Allow Bluetooth in Settings")
+        case .unsupported: String(localized: "Bluetooth not supported")
+        case .scanning: String(localized: "Looking for your Mac…")
+        case .connecting(let name): String(localized: "Connecting to \(name)…")
+        case .securing(let name): String(localized: "Securing connection to \(name)…")
+        case .failed(let message): localizedMessage(message)
+        case .awaitingApproval(let name): String(localized: "Allow this iPhone on \(name)")
         case .connected(let name): name
         }
     }
 
     init() {
-        client.onStatus = { [weak self] status in
+        SystemController.shared.statusChanged = { [weak self] status in
             // RemoteClient always reports on the main queue.
             MainActor.assumeIsolated {
                 guard let self else { return }
@@ -62,7 +62,7 @@ final class RemoteViewModel {
                     self.client.setSpotlightWatch(true)
                     self.spotlight.update(self.spotlight.query)
                 }
-                UIApplication.shared.isIdleTimerDisabled = self.isConnected
+                UIApplication.shared.isIdleTimerDisabled = self.isConnected && UIApplication.shared.applicationState == .active
             }
         }
         client.onTextEditDropped = { [weak self] in
@@ -103,17 +103,17 @@ final class RemoteViewModel {
     }
 
     func start() {
-        client.start()
+        UIApplication.shared.isIdleTimerDisabled = isConnected
+        SystemController.shared.active(true)
     }
 
     func stop() {
-        client.stop()
+        SystemController.shared.active(false)
         UIApplication.shared.isIdleTimerDisabled = false
     }
 
     func reconnect() {
-        client.stop()
-        client.start()
+        SystemController.shared.reconnect()
     }
 
     func forgetMac() {
@@ -208,6 +208,14 @@ final class RemoteViewModel {
 
     /// The phone field was cleared or replaced locally; send nothing.
     func resetText() { liveText.reset() }
+
+    /// After moving the Mac insertion point, earlier edits no longer describe
+    /// the text immediately before it. Start a new local composition.
+    func moveTextCursor(_ direction: Command) {
+        guard [.left, .right, .up, .down].contains(direction), isConnected else { return }
+        tap(direction)
+        textResetCount += 1
+    }
 
     /// Presses Return on the Mac, then clears the phone field (nothing is resent).
     func sendText() {

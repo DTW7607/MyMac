@@ -17,3 +17,9 @@ macApp/Info.plist
 
 
 .claude/worktrees/
+
+WatchApp/Info.plist
+StatusWidget/*.plist
+
+# Personal Xcode team and development identifiers
+Config/Local.xcconfig

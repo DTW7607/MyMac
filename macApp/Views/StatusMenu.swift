@@ -5,6 +5,13 @@ struct StatusMenu: View {
     @Bindable var model: ServerViewModel
 
     var body: some View {
+        Button("Open LazyRemote Settings…", systemImage: "gearshape") { model.openSettings() }
+            .keyboardShortcut(",")
+        Button("Authorize Script…", systemImage: "terminal") { model.openSettings(authorize: true) }
+            .disabled(!model.canAuthorize)
+        Button("Permissions…", systemImage: "hand.raised") { model.permissions.show() }
+        if !model.permissions.ready { Text("Review Mac permissions") }
+        Divider()
         Text(model.statusText)
         if model.isEnabled {
             Text(model.clientText)
@@ -20,6 +27,10 @@ struct StatusMenu: View {
                 Divider()
                 Text("Waiting for approval")
                 ForEach(model.pendingDevices) { device in
+                    if let scope = device.scope, let code = device.code {
+                        Text(scope == .watch ? String(localized: "Watch · system controls and all Mac shortcuts") : String(localized: "Phone · input, Wi-Fi and all Mac shortcuts when locked"))
+                        Text("Compare code: \(code)")
+                    }
                     Button("Allow \(device.name) (\(device.shortID))") {
                         model.approve(device)
                     }
@@ -31,7 +42,7 @@ struct StatusMenu: View {
                 Divider()
                 Menu("Paired Devices") {
                     ForEach(model.approvedDevices) { device in
-                        Button("Remove \(device.name)\(device.isConnected ? " (connected)" : "")") {
+                        Button(device.isConnected ? String(localized: "Remove \(device.name) (connected)") : String(localized: "Remove \(device.name)")) {
                             model.forget(device)
                         }
                     }
@@ -49,14 +60,6 @@ struct StatusMenu: View {
         if model.trustResetError != nil {
             Button("Pairing Reset Failed…") {
                 model.showTrustResetError()
-            }
-        }
-
-        if !model.isAccessibilityTrusted {
-            Divider()
-            Text("Accessibility access required")
-            Button("Open Accessibility Settings…") {
-                model.openAccessibilitySettings()
             }
         }
 

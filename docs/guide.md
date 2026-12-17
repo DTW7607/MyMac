@@ -1,0 +1,242 @@
+# MyMac guide
+
+[项目首页](../README.md) · [Development](#development) · [Reset pairing](#reset-pairing)
+
+## Mac controls and Shortcuts (development builds)
+
+Build both ends from this checkout. The iPhone and Apple Watch each connect to
+one nearby Mac over Bluetooth LE. Pair the watch separately, even if the phone
+is already approved. An older approval needs a new **Allow** for system access.
+All devices approved for system controls, including existing ones, can run
+every current and future Mac shortcut. An approved phone can run system actions,
+shortcuts and its authorized scripts while locked after the first unlock following a restart.
+
+- On the iPhone, tap the Mac name to reconnect or forget it. Search the
+  settings list for Wi-Fi, volume, battery, lock, input tools or Shortcuts. Open Trackpad, Keyboard or Remote and swipe from the leading edge
+  to return to the previous screen. Remote keys commit on release. Sliding
+  more than 10 points before a hold cancels the press. Hold an arrow, Space,
+  brightness or volume for 350 ms to begin holding or repeating it. Open the
+  Mac row for connection settings.
+  On Mac, click the menu bar icon and select **Open MyMac Settings…**
+  for permissions, Shortcuts and device-specific scripts. The isolated build uses a laptop
+  and phone icon. Expand hidden menu bar items or reopen the running app in
+  Finder to bring its settings window forward.
+- Switching away from the phone app leaves an approved BLE session subscribed
+  to status updates. Input stops. A background shortcut that needs to send a
+  command connects with its automation credential. Returning after a link
+  loss, process termination or a change of identity requires a fresh handshake.
+- Open **Permissions…** on the Mac. Check the app path if you have multiple
+  builds. Bluetooth connects devices. Accessibility enables locking, keyboard,
+  trackpad, media keys and Spotlight. Choose **Request Access** under
+  **Wi-Fi & Location** to see network names and scan. If previously denied,
+  enable this copy in System Settings → Privacy & Security → Location Services.
+- Automation is optional. For a script that controls another app, launch the
+  target, select it under **Automation** and request access. macOS handles
+  consent per target. Opening System Settings alone does not add an entry.
+- On the home screen, tap a speaker for a system key press or drag the slider
+  to adjust the volume immediately. While a change is in flight, only the
+  newest position is kept. Percentage changes use a system key for visual feedback
+  and read back the audio level. Muted outputs, unchanged values and Macs
+  without Accessibility use an app indicator instead.
+- Open **Wi-Fi** to scan nearby networks from the Mac. While the page is
+  active it checks again every 15 seconds when idle. A checkmark indicates
+  the current network. **Known Networks** shows nearby networks that match
+  macOS profiles. Tap one to use its saved connection. Open networks join
+  directly. The phone asks for a password for a new secured network or if
+  the saved connection fails. Use **Other…** to enter a name manually.
+  Manage saved networks in macOS System Settings. MyMac no longer
+  reads or updates its old preset store. Existing data is left untouched.
+- Add **Mac Status** to the iPhone home screen or a rectangular watch face
+  slot. Each device caches its own last reading. The phone widget shows
+  volume and battery rings. The green dot next to the Mac name requires a
+  connected session and a snapshot less than six minutes old. A disconnect
+  clears the dot and leaves the last values dimmed. Bluetooth delivery and
+  WidgetKit refresh can be delayed. The watch keeps its timestamp.
+- On the watch, use lock, volume, Wi-Fi power, **Known Networks** or
+  **Actions** to run a shortcut or approved script without dynamic input.
+  Scanning all networks and joining new networks require the phone.
+
+### Build a shortcut
+
+In Shortcuts, search for **MyMac**. Volume and Wi-Fi controls use inline
+parameters. Expand the network or action card for an optional password or text
+input. Search for Mac shortcuts and approved scripts by name. The status and
+lock actions also provide short Siri responses. All actions return native
+Shortcuts variables. When upgrading from a JSON workflow, remove the dictionary
+conversion and select a property of the returned variable instead.
+
+Try **Get Mac Status**, then add **If**, tap the Mac Status variable and
+select **Battery Level**. Compare the number to 20. **Volume** and **Battery
+Level** are integers from 0 through 100. **Wi-Fi Enabled** is a Boolean and
+**Wi-Fi Name** is text. An unavailable reading is empty. A zero is a real value.
+
+Every result has **Success**, **Status** and **Error Message** properties.
+On failure, the next step can display the error or continue the workflow.
+For **Lock Mac**, success means the lock request was sent. An unknown result
+requires checking the Mac before retrying. A system refusal to launch the
+intent or an OS termination can prevent any result from reaching Shortcuts.
+
+For Wi-Fi, start with **Set Mac Wi-Fi** enabled. Use **Scan Wi-Fi Networks
+Near Mac** and **Connect Mac to Wi-Fi Network**. Replace older preset actions
+with the network name. Omit the password to let the Mac determine the security
+type and use saved credentials. A password embedded in a shortcut may be shared
+with it. For Personal Hotspot, enable it on the phone first and wait for the
+SSID to be visible to the Mac. Build
+priorities, conditions and any fallback in Shortcuts. Use **Network Names** for a list
+of names or **Wi-Fi Networks** to access each network’s signal, security and
+known status. **Partial List** indicates that only the strongest networks fit. Connection confirms local
+association only. Captive portal login and enterprise authentication workflows
+are outside this implementation.
+
+### Run a Mac shortcut or script
+
+Choose **Run Mac Shortcut or Script**, then select a shortcut from the paired
+Mac. New shortcuts appear automatically when the list is refreshed. macOS
+can still require confirmation or access to an app used by a shortcut.
+For local scripts, use **Authorize Script…** from the Mac menu bar and choose
+a device and a trusted zsh, Python 3 or AppleScript file. Grant input and
+output only as needed. Supply plain text or
+serialized JSON. Select **Output** to read the returned text directly. For a zsh round-trip test, a script containing just `cat` echoes
+stdin. Input and output each allow 2 KiB including any newline, within the
+3,000-byte encoded message limit. Local execution times out after 12 seconds.
+Review actions carefully. They run as the Mac user, can have side effects
+after a disconnect, and should treat input as untrusted data. Changed script
+bytes require reauthorization. Shortcut IDs follow edits. Remove a device from the Mac's
+**Paired Devices** menu to revoke its access.
+
+## Reset Pairing
+
+To remove access for every phone and watch and pair again:
+
+1. On the Mac, open the MyMac menu and select **Forget All Devices…**.
+2. Confirm **Forget All Devices**. All saved device approvals are removed.
+3. On the iPhone, tap the Mac name and choose **Reconnect**. Reconnect the watch separately.
+4. On the Mac, compare codes and select **Allow** for each device you want to pair again. Reauthorize its scripts.
+
+The reset works even when **Enabled** is off. It preserves the Mac's identity,
+Enabled setting, Launch at Login preference, and Accessibility permission.
+Turn Enabled back on before reconnecting if it was off. The iPhone normally
+does not need **Forget Mac**, because the Mac's identity has not changed.
+This resets MyMac approvals, not system Bluetooth bonds.
+
+If the menu shows **Pairing Reset Failed…**, open it for details and retry
+**Forget All Devices…**. Access stays blocked for the current app run until the
+reset succeeds. Do not assume restarting clears approvals: a failed deletion
+can leave them saved.
+
+
+## Development
+
+### Languages
+
+English and Simplified Chinese follow system language preferences. On iPhone
+use **Language → Open Settings** for the app language. To add a language,
+translate the same locale in `Localization/Localizable.xcstrings`,
+`Localization/InfoPlist.xcstrings` and `SharedApp/AppShortcuts.xcstrings`.
+Preserve format tokens and intent parameter names. Run
+`python3 scripts/check-localizations.py` and rebuild with XcodeGen and Xcode.
+Keep JSON keys and status codes stable. Translate display messages at the UI
+boundary and preserve device names, SSIDs and script output verbatim.
+
+### Architecture and builds
+
+Shared, testable behavior lives in the Swift package under `Sources/`:
+`RemoteProtocol` defines wire encodings, `RemoteSecurity` handles encrypted
+sessions and Keychain trust, and `RemoteClientCore`/`RemoteServerCore` implement
+the iPhone central and Mac peripheral. The SwiftUI shells are in `iOSApp/` and
+`macApp/`. There is no Wi-Fi or Bonjour transport.
+
+The package supports macOS 13, iOS 17 and watchOS 10. The apps target macOS 14,
+iOS 17 and watchOS 10. `WatchApp/` and `SharedApp/` implement the watch app and
+shared controller and intents. `StatusWidget/` contains both widgets.
+Swift 6 strict concurrency is enabled. Both apps require Bluetooth permission;
+Mac input injection also requires Accessibility access and a stable code identity.
+The Mac app is a non-sandboxed, hardened-runtime menu-bar app.
+
+```sh
+swift build
+swift test
+swift test --filter RemoteSecurityTests
+swift test --filter SecureHandshakeTests/testPinnedHandshakeAndKeyConfirmation
+
+xcodegen generate
+xcodebuild -project MyMac.xcodeproj -scheme MyMac-macOS \
+  -configuration Debug -derivedDataPath .build/dd -quiet build
+xcodebuild -project MyMac.xcodeproj -scheme MyMac-iOS \
+  -configuration Debug -sdk iphonesimulator \
+  -destination 'generic/platform=iOS Simulator' -derivedDataPath .build/dd -quiet build
+xcodebuild -project MyMac.xcodeproj -scheme MyMac-watchOS \
+  -configuration Debug -destination 'generic/platform=watchOS Simulator' -derivedDataPath .build/dd -quiet build
+open .build/dd/Build/Products/Debug/MyMac.app
+```
+
+`swift test` covers the package targets; filter by target, class, or
+`ClassName/testMethodName`. There is no configured lint command.
+`project.yml` is the XcodeGen source of truth, including app versions. Generate
+before opening/building a fresh checkout and after changing project settings or
+adding/removing app files. The Xcode project and target Info.plists are generated
+and ignored; keep lasting configuration changes in `project.yml`.
+
+For physical devices, set the signing team and provide profiles for the iPhone
+app, watch app and their two extensions. Use a common App Group for the four
+targets. The project defaults to `LAZY_APP_ID=com.altay.lazyremote` and
+`LAZY_STATUS_GROUP=group.$(LAZY_APP_ID).status`. Override these project settings
+and `DEVELOPMENT_TEAM` for a local team. The four bundle IDs use the base ID
+and suffixes `.status`, `.watchkitapp` and `.watchkitapp.status`. The Mac target
+has a separate bundle ID and requires a stable signature for permission testing.
+For compile-only checks append `CODE_SIGNING_ALLOWED=NO` to the build commands.
+
+To keep an installed release running, create an ignored `Config/Local.xcconfig`
+using your team's own identifiers. The file is included only by Debug builds.
+The following example derives a separate Mac ID and widget group from the app ID.
+
+```xcconfig
+LAZY_TEAM = YOUR_TEAM_ID
+LAZY_APP_ID = com.example.mymac.dev
+LAZY_MAC_ID = $(LAZY_APP_ID).mac
+LAZY_DISPLAY_NAME = MyMac
+LAZY_ISOLATED_BUILD = YES
+```
+
+Run `xcodegen generate` and build both sides with the same configuration.
+The isolated Mac advertises a separate BLE service and stores separate
+approvals and credentials. Keep the phone app in the foreground and compare
+the code with the **MyMac** window before choosing **Allow**.
+If the connection expires, choose **Reconnect** after tapping the Mac name.
+Release builds use `Config/Signing.xcconfig`. An identifier in a built plist
+alone does not establish registration. Check the signed entitlements and
+embedded provisioning profiles before testing shared widget data.
+
+After pairing, the isolated iPhone Debug build supports a read-only device
+check. Launch it with Xcode's environment variable `LAZY_VERIFY_INTENTS=1`
+and `devicectl device process launch --no-activate --terminate-existing` to
+test a cold background start. The app reads status, counts available actions,
+scans nearby networks and passes a malformed action ID to exercise failure
+handling, then reads status again. It stores only timing, app state, the
+action count and outcomes under `IntentDiagnostics`
+in the app's standard preferences. Test triggering from Shortcuts and from
+the lock screen separately. Ordinary launches skip the check.
+
+The retained `remotectl` harness exercises `keytest`, `swipe`, `serve`, and `send`
+without a phone. Package it with `scripts/make-app.sh` before Mac injection tests:
+a bare executable lacks the stable code identity needed for dependable events.
+Its `serve --allow-new` option is for testing input-only clients. Use the Mac
+app to approve a new phone or watch with system access.
+
+Trackpad gain, direction, gestures, and phone-side momentum are tuned in
+`Sources/RemoteClientCore/Resources/TrackpadTuning.json`, bundled with the client.
+`RemoteClientCoreTests` covers this behavior. The Mac posts continuous scroll
+events rather than calculating momentum.
+
+Read [docs/secure-protocol.md](secure-protocol.md) before changing wire bytes,
+handshake, trust, or transport. Builds and unit tests do not establish physical
+secure-v2 BLE behavior or complete the documented release gates. Custom key mapping
+and controlling multiple Macs simultaneously from one phone remain out of scope.
+
+## Distribution
+
+The static site in `site/` uses the recordings from `readme-gifs/` via the Pages workflow.
+The recordings show the upstream interface. The fork currently links to source builds.
+Use your own signing identities and provisioning profiles for distribution.
+`scripts/release-mac.sh` produces a signed and notarized `MyMac.dmg` with a configured notarytool profile.
+See the [release gates](secure-protocol.md#outstanding-release-gates) before distributing builds.

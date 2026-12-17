@@ -2,7 +2,7 @@
 
 ## Shared references
 
-[README.md](README.md) maintains architecture, build/test commands, CLI usage,
+[The guide](docs/guide.md) maintains architecture, build/test commands, CLI usage,
 website maintenance, and distribution instructions. Use `swift test` for package
 tests and Xcode builds for iOS, macOS and watchOS targets. Filter by test target, class, or
 `ClassName/testMethodName` for targeted validation. There is no configured lint

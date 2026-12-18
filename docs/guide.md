@@ -11,8 +11,8 @@ All devices approved for system controls, including existing ones, can run
 every current and future Mac shortcut. An approved phone can run system actions,
 shortcuts and its authorized scripts while locked after the first unlock following a restart.
 
-- On the iPhone, tap the Mac name to reconnect or forget it. Search the
-  settings list for Wi-Fi, volume, battery, lock, input tools or Shortcuts. Open Trackpad, Keyboard or Remote and swipe from the leading edge
+- On the iPhone, tap the Mac name to reconnect or forget it. **Trackpad**
+  and **Remote** have separate entries on the home screen. Swipe from the leading edge
   to return to the previous screen. Remote keys commit on release. Sliding
   more than 10 points before a hold cancels the press. Hold an arrow, Space,
   brightness or volume for 350 ms to begin holding or repeating it. Open the
@@ -33,17 +33,49 @@ shortcuts and its authorized scripts while locked after the first unlock followi
 - Automation is optional. For a script that controls another app, launch the
   target, select it under **Automation** and request access. macOS handles
   consent per target. Opening System Settings alone does not add an entry.
-- On the home screen, tap a speaker for a system key press or drag the slider
-  to adjust the volume immediately. While a change is in flight, only the
-  newest position is kept. Percentage changes use a system key for visual feedback
-  and read back the audio level. Muted outputs, unchanged values and Macs
-  without Accessibility use an app indicator instead.
+- The home screen groups volume and brightness in one section. Dragging
+  writes absolute levels on the Mac without injecting extra keys. The Mac
+  shows the system volume or brightness indicator near the bottom center
+  when the system service is available.
+  The phone sends the exact target on release for confirmation. The buttons
+  beside both sliders send regular hardware keys.
+  Brightness requires a built-in display with DisplayServices support.
+  Open the device row for lock and display state. The bolt indicates
+  external power, including a full battery or charging on hold.
+- On the trackpad, tap the middle toolbar control for Mission Control or
+  swipe across it to switch desktops. Keyboard and Spotlight appear over
+  the trackpad. Tap outside either panel to dismiss it.
+- Tap **Type to Siri** beside the lock button at the bottom of the home screen to open Siri on the unlocked Mac.
+  Tap the microphone for on-device speech recognition without opening the keyboard.
+  Pause to finish, then review the draft and tap Send. Tap the text to type instead.
+  Leaving the field closes the matching Mac panel if it has no local draft. Enable Siri, Type to Siri and MyMac
+  Accessibility access on the Mac. MyMac shows new text from supported
+  Siri response cards. When Siri accepts an action and closes without
+  a reply, the phone dismisses the empty field without retrying. For visual
+  or spoken-only results, check the Mac.
+- In **Shortcuts**, filter by name using the search field below the title.
+  Tap a card to run it immediately without input.
+  Tap its ellipsis for optional text or JSON and an explicit Run button.
+- Remote Unlock is off by default. On the Mac, go to **MyMac Settings →
+  Remote Unlock**, select the paired phone and enter the Mac login password
+  locally. Grant Accessibility access. Tap the closed padlock at the bottom
+  of the home screen and authenticate to unlock. Tap the open padlock to
+  lock immediately. The Mac needs to be awake and at the same user’s login
+  screen with a secure password field. If the field cannot be identified,
+  sign in locally. To remove the grant, choose **Disable and Delete Password**
+  in the same settings section.
 - Open **Wi-Fi** to scan nearby networks from the Mac. While the page is
   active it checks again every 15 seconds when idle. A checkmark indicates
   the current network. **Known Networks** shows nearby networks that match
   macOS profiles. Tap one to use its saved connection. Open networks join
-  directly. The phone asks for a password for a new secured network or if
-  the saved connection fails. Use **Other…** to enter a name manually.
+  directly. The phone asks for a password for a new secured network.
+  **Personal Hotspots** lists devices discovered by the Mac through Instant
+  Hotspot. Tap a device to wake its hotspot and submit one join. Pull down
+  to refresh. The Mac handles the switch and any connection failures.
+  MyMac never automatically reconnects to the previous network. Use
+  **Other…** to enter a name manually.
+  Tap the info button for read-only network details. On the connected
+  network, tap IP Address under IPv6 or Configure DNS for the address list.
   Manage saved networks in macOS System Settings. MyMac no longer
   reads or updates its old preset store. Existing data is left untouched.
 - Add **Mac Status** to the iPhone home screen or a rectangular watch face
@@ -67,7 +99,7 @@ conversion and select a property of the returned variable instead.
 
 Try **Get Mac Status**, then add **If**, tap the Mac Status variable and
 select **Battery Level**. Compare the number to 20. **Volume** and **Battery
-Level** are integers from 0 through 100. **Wi-Fi Enabled** is a Boolean and
+Level** are integers from 0 through 100. **Screen Locked**, **Display On** and **Wi-Fi Enabled** are Booleans and
 **Wi-Fi Name** is text. An unavailable reading is empty. A zero is a real value.
 
 Every result has **Success**, **Status** and **Error Message** properties.
@@ -84,14 +116,20 @@ with it. For Personal Hotspot, enable it on the phone first and wait for the
 SSID to be visible to the Mac. Build
 priorities, conditions and any fallback in Shortcuts. Use **Network Names** for a list
 of names or **Wi-Fi Networks** to access each network’s signal, security and
-known status. **Partial List** indicates that only the strongest networks fit. Connection confirms local
-association only. Captive portal login and enterprise authentication workflows
+known status. **Partial List** indicates that only the strongest networks fit.
+A sent join acknowledges submission. Check Mac Status for the current SSID. Captive portal login and enterprise authentication workflows
 are outside this implementation.
 
 ### Run a Mac shortcut or script
 
 Choose **Run Mac Shortcut or Script**, then select a shortcut from the paired
-Mac. New shortcuts appear automatically when the list is refreshed. macOS
+Mac. At launch the phone checks the catalog once after it connects. Opening
+**Shortcuts** checks for additions and removals about every two seconds.
+Artwork checks run between catalog requests, with a 15-second break after a full sweep. Leaving the page stops polling. It fetches missing icons first,
+then checks cached fingerprints in batches of four, including offscreen items.
+Only changed thumbnails are downloaded. In MyMac Settings on the Mac, select
+**Shortcuts Events** under **Automation** and request access to enable icons.
+The phone keeps cached icons or local symbols without this permission. macOS
 can still require confirmation or access to an app used by a shortcut.
 For local scripts, use **Authorize Script…** from the Mac menu bar and choose
 a device and a trusted zsh, Python 3 or AppleScript file. Grant input and
@@ -130,7 +168,7 @@ can leave them saved.
 ### Languages
 
 English and Simplified Chinese follow system language preferences. On iPhone
-use **Language → Open Settings** for the app language. To add a language,
+use **Settings → Apps → MyMac → Language** for the app language. To add a language,
 translate the same locale in `Localization/Localizable.xcstrings`,
 `Localization/InfoPlist.xcstrings` and `SharedApp/AppShortcuts.xcstrings`.
 Preserve format tokens and intent parameter names. Run

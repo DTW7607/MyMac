@@ -18,6 +18,23 @@
         }
       }
     },
+    "${mode} Wi-Fi on Mac": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${mode} Wi-Fi on Mac"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${mode} Mac 的无线局域网"
+          }
+        }
+      }
+    },
     "%lld Mbps": {
       "extractionState": "manual",
       "localizations": {
@@ -1633,6 +1650,23 @@
         }
       }
     },
+    "Could not confirm the Wi-Fi connection on your Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not confirm the Wi-Fi connection on your Mac."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未能确认 Mac 已连上指定的无线网络。请检查 Mac 的无线局域网连接。"
+          }
+        }
+      }
+    },
     "Could not confirm the connected network.": {
       "extractionState": "manual",
       "localizations": {
@@ -1871,6 +1905,57 @@
         }
       }
     },
+    "Current Appearance": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current Appearance"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前外观"
+          }
+        }
+      }
+    },
+    "Current Brightness": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current Brightness"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前亮度"
+          }
+        }
+      }
+    },
+    "Current Volume": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current Volume"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前音量"
+          }
+        }
+      }
+    },
     "DHCP with manual address": {
       "extractionState": "manual",
       "localizations": {
@@ -1905,6 +1990,23 @@
         }
       }
     },
+    "Dark": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dark"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "深色"
+          }
+        }
+      }
+    },
     "Delete": {
       "extractionState": "manual",
       "localizations": {
@@ -1935,6 +2037,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "已拒绝"
+          }
+        }
+      }
+    },
+    "Device Hostname": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Device Hostname"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设备主机名"
+          }
+        }
+      }
+    },
+    "Device Model": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Device Model"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设备型号"
+          }
+        }
+      }
+    },
+    "Device Name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Device Name"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设备名称"
           }
         }
       }
@@ -2466,6 +2619,40 @@
         }
       }
     },
+    "Get ${detail}": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get ${detail}"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "获取${detail}"
+          }
+        }
+      }
+    },
+    "Get Details of Mac": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get Details of Mac"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "获取 Mac 的详细信息"
+          }
+        }
+      }
+    },
     "Get Mac Status": {
       "extractionState": "manual",
       "localizations": {
@@ -2993,6 +3180,23 @@
         }
       }
     },
+    "Light": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "浅色"
+          }
+        }
+      }
+    },
     "Location Services": {
       "extractionState": "manual",
       "localizations": {
@@ -3231,6 +3435,23 @@
         }
       }
     },
+    "Mac Detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac Detail"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac 详细信息"
+          }
+        }
+      }
+    },
     "Mac Shortcut or Script": {
       "extractionState": "manual",
       "localizations": {
@@ -3295,6 +3516,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mac 操作"
+          }
+        }
+      }
+    },
+    "Mac detail unavailable.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac detail unavailable."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法获取这项 Mac 详细信息。"
           }
         }
       }
@@ -3520,6 +3758,23 @@
         }
       }
     },
+    "Muted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muted"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已静音"
+          }
+        }
+      }
+    },
     "MyMac": {
       "extractionState": "manual",
       "localizations": {
@@ -3724,6 +3979,23 @@
         }
       }
     },
+    "Networks found: %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Networks found: %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "找到 %lld 个网络。"
+          }
+        }
+      }
+    },
     "Next Desktop": {
       "extractionState": "manual",
       "localizations": {
@@ -3754,6 +4026,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "下一首"
+          }
+        }
+      }
+    },
+    "No": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "否"
           }
         }
       }
@@ -4999,6 +5288,23 @@
         }
       }
     },
+    "Returns the selected detail from your Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Returns the selected detail from your Mac."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "获取 Mac 的指定详细信息。"
+          }
+        }
+      }
+    },
     "Review Mac permissions": {
       "extractionState": "manual",
       "localizations": {
@@ -5237,6 +5543,23 @@
         }
       }
     },
+    "Screen Height": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screen Height"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "屏幕高度"
+          }
+        }
+      }
+    },
     "Screen Lock": {
       "extractionState": "manual",
       "localizations": {
@@ -5267,6 +5590,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "是否锁屏"
+          }
+        }
+      }
+    },
+    "Screen Width": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screen Width"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "屏幕宽度"
           }
         }
       }
@@ -5849,6 +6189,23 @@
         }
       }
     },
+    "Showing the %lld strongest networks.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Showing the %lld strongest networks."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅显示信号最强的 %lld 个网络。"
+          }
+        }
+      }
+    },
     "Signal Strength": {
       "extractionState": "manual",
       "localizations": {
@@ -6049,6 +6406,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "左右轻扫以切换桌面。"
+          }
+        }
+      }
+    },
+    "System Build Number": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "System Build Number"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系统版本号"
+          }
+        }
+      }
+    },
+    "System Version": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "System Version"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系统版本"
           }
         }
       }
@@ -6257,6 +6648,23 @@
         }
       }
     },
+    "Toggle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toggle"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换"
+          }
+        }
+      }
+    },
     "Too many Bluetooth connections. Disconnect a device and try again.": {
       "extractionState": "manual",
       "localizations": {
@@ -6359,6 +6767,23 @@
         }
       }
     },
+    "Turn On or Off": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn On or Off"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开/关闭"
+          }
+        }
+      }
+    },
     "Turn on Bluetooth": {
       "extractionState": "manual",
       "localizations": {
@@ -6406,6 +6831,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "打开或关闭 Mac 的无线局域网。"
+          }
+        }
+      }
+    },
+    "Turns Wi-Fi on, turns it off or toggles it on your Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turns Wi-Fi on, turns it off or toggles it on your Mac."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开、关闭或切换 Mac 的无线局域网。"
           }
         }
       }
@@ -6937,6 +7379,23 @@
         }
       }
     },
+    "Wi-Fi Mode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi-Fi Mode"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无线局域网模式"
+          }
+        }
+      }
+    },
     "Wi-Fi Name": {
       "extractionState": "manual",
       "localizations": {
@@ -7086,6 +7545,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "无线局域网 —"
+          }
+        }
+      }
+    },
+    "Yes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "是"
           }
         }
       }

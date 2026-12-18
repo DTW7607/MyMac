@@ -97,35 +97,36 @@ shortcuts and its authorized scripts while locked after the first unlock followi
 
 ### Build a shortcut
 
-In Shortcuts, search for **MyMac**. Volume and Wi-Fi controls use inline
-parameters. Expand the network or action card for an optional password or text
-input. Search for Mac shortcuts and approved scripts by name. The status and
-lock actions also provide short Siri responses. All actions return native
-Shortcuts variables. When upgrading from a JSON workflow, remove the dictionary
-conversion and select a property of the returned variable instead.
+In Shortcuts, search for **MyMac**. Update both apps for the new controls.
 
-Try **Get Mac Status**, then add **If**, tap the Mac Status variable and
-select **Battery Level**. Compare the number to 20. **Volume** and **Battery
-Level** are integers from 0 through 100. **Screen Locked**, **Display On** and **Wi-Fi Enabled** are Booleans and
-**Wi-Fi Name** is text. An unavailable reading is empty. A zero is a real value.
+- In **Get Details of Mac**, tap **Device Name** to select one detail.
+  The action returns the selected value as text. Volume, brightness and
+  battery use 0–100 without a percent sign. Use **Get Numbers from Input**
+  for numeric comparisons. Screen dimensions are in points. Boolean readings
+  use localized Yes or No. An unavailable value returns empty text. Saved
+  **Get Mac Status** actions retain their structured properties.
+- **Set Mac Volume** accepts 0–100. A positive level also clears keyboard
+  mute on the same output. Setting zero leaves the mute switch alone.
+- **Set Mac Wi-Fi** opens with **Turn On** or **Turn Off**. Expand the card
+  and change **Wi-Fi Mode** to **Toggle** to invert the Mac’s current power.
+- **Scan Wi-Fi Networks Near Mac** returns the nearby networks directly.
+  Connect **Choose from List** to the result, then pass the chosen item’s
+  **Wi-Fi Name** to **Connect Mac to Wi-Fi Network**. Each item also exposes
+  signal, security and known status. Replace old references to the enclosing
+  **Wi-Fi Networks** property. When the response is full, the strongest
+  networks are returned. Failure returns an empty list with a message.
+- Omit the password to use saved credentials or join an open network.
+  Expand the card to enter a password. Sharing the shortcut may share that
+  password. For Personal Hotspot, enable it on the phone first and wait
+  for the network to become visible. On an unlocked Mac with Accessibility,
+  saved networks use the same Wi-Fi menu selection as the app. Success
+  confirms association with the specified network. It does not guarantee
+  Internet access or captive portal sign-in. Check the Mac before retrying
+  an unknown result. MyMac never resubmits a join automatically.
 
-Every result has **Success**, **Status** and **Error Message** properties.
-On failure, the next step can display the error or continue the workflow.
-For **Lock Mac**, success means the lock request was sent. An unknown result
-requires checking the Mac before retrying. A system refusal to launch the
-intent or an OS termination can prevent any result from reaching Shortcuts.
-
-For Wi-Fi, start with **Set Mac Wi-Fi** enabled. Use **Scan Wi-Fi Networks
-Near Mac** and **Connect Mac to Wi-Fi Network**. Replace older preset actions
-with the network name. Omit the password to let the Mac determine the security
-type and use saved credentials. A password embedded in a shortcut may be shared
-with it. For Personal Hotspot, enable it on the phone first and wait for the
-SSID to be visible to the Mac. Build
-priorities, conditions and any fallback in Shortcuts. Use **Network Names** for a list
-of names or **Wi-Fi Networks** to access each network’s signal, security and
-known status. **Partial List** indicates that only the strongest networks fit.
-A sent join acknowledges submission. Check Mac Status for the current SSID. Captive portal login and enterprise authentication workflows
-are outside this implementation.
+Control and script actions expose **Success**, **Status** and **Error Message**.
+For **Lock Mac**, success means the lock request was sent. If the OS refuses
+to launch the intent or terminates it, Shortcuts may receive no result.
 
 ### Run a Mac shortcut or script
 

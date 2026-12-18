@@ -316,6 +316,8 @@ public final class RemoteServer: NSObject, @unchecked Sendable {
                                              value: Data([1]), permissions: .readable)
         let details = CBMutableCharacteristic(type: RemoteService.networkDetails, properties: .read,
                                               value: Data([1]), permissions: .readable)
+        let shortcuts = CBMutableCharacteristic(type: RemoteService.shortcutControls, properties: .read,
+                                                 value: Data([1]), permissions: .readable)
         let extendedDetails = CBMutableCharacteristic(type: RemoteService.extendedDetails, properties: .read,
                                                    value: Data([1]), permissions: .readable)
         let interactive = CBMutableCharacteristic(type: RemoteService.interactiveControls, properties: .read,
@@ -328,7 +330,7 @@ public final class RemoteServer: NSObject, @unchecked Sendable {
                                              value: Data([1]), permissions: .readable)
         let preview = CBMutableCharacteristic(type: RemoteService.levelPreview, properties: .read,
                                                value: Data([1]), permissions: .readable)
-        service.characteristics = [control, input, marker, profileScan, native, details, extendedDetails, interactive, siri, preview, dismiss, hotspots]
+        service.characteristics = [control, input, marker, profileScan, native, details, extendedDetails, interactive, siri, preview, dismiss, hotspots, shortcuts]
         self.control = control
         manager.removeAllServices()
         manager.add(service)

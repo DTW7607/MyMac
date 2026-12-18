@@ -265,6 +265,95 @@ final class MacControlTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(join, .unauthorized)
     }
 
+    func testPositiveVolumeClearsKeyboardMuteOnlyWhenNeeded() {
+        var writes = 0
+        func adjust(_ target: Int, muted: Bool?, writable: Bool = true) -> Bool {
+            MacHardware.unmuteIfNeeded(percent: target, muted: { muted }) {
+                writes += 1
+                return writable
+            }
+        }
+        XCTAssertTrue(adjust(0, muted: true))
+        XCTAssertTrue(adjust(60, muted: false))
+        XCTAssertFalse(adjust(60, muted: nil))
+        XCTAssertEqual(writes, 0)
+        XCTAssertTrue(adjust(1, muted: true))
+        XCTAssertEqual(writes, 1)
+        XCTAssertFalse(adjust(100, muted: true, writable: false))
+        XCTAssertEqual(writes, 2)
+    }
+
+    func testWiFiToggleUsesLivePowerAndVerifiesReadback() {
+        var state = MacSnapshot()
+        state.wifi = true
+        var writes: [Bool] = []
+        func change(_ target: Bool?) -> MacResult {
+            MacHardware.changeWiFi(target, current: state.wifi == true, setPower: {
+                state.wifi = $0
+                writes.append($0)
+            }, snapshot: { state })
+        }
+        XCTAssertEqual(change(nil).snapshot?.wifi, false)
+        XCTAssertEqual(change(false).snapshot?.wifi, false)
+        XCTAssertEqual(change(nil).snapshot?.wifi, true)
+        XCTAssertEqual(writes, [false, true])
+        let failed = MacHardware.changeWiFi(nil, current: true, setPower: { _ in }, snapshot: { state })
+        XCTAssertEqual(failed.status, .unknown)
+    }
+
+    func testJoinReceiptWaitsForTargetAndRejectsStaleOrMissingAssociation() {
+        let target = Data("Forget".utf8)
+        var state = MacSnapshot()
+        state.wifi = true
+        var waits = 0
+        let result = MacHardware.confirmJoin(target: target, allowed: { true },
+            associated: { state.ssid != nil }, snapshot: { state }) {
+                waits += 1
+                state.ssid = waits == 1 ? "Old" : "Forget"
+            }
+        XCTAssertEqual(waits, 2)
+        XCTAssertEqual(result, MacResult(snapshot: state))
+        let lost = MacHardware.confirmJoin(target: target, allowed: { true },
+            associated: { false }, snapshot: { XCTFail("No association"); return state }, wait: {})
+        XCTAssertEqual(lost.status, .unknown)
+        XCTAssertNil(lost.snapshot)
+        let revoked = MacHardware.confirmJoin(target: target, allowed: { false },
+            associated: { true }, snapshot: { state }, wait: { XCTFail("Stop after revocation") })
+        XCTAssertEqual(revoked.status, .unknown)
+    }
+
+    func testJoinReceiptComparesSSIDBytesAndRechecksAssociation() {
+        var state = MacSnapshot()
+        state.ssid = "Café"
+        state.wifi = true
+        let wrongBytes = MacHardware.confirmJoin(target: Data("Cafe\u{301}".utf8), allowed: { true },
+            associated: { true }, snapshot: { state }, wait: {})
+        XCTAssertEqual(wrongBytes.status, .unknown)
+        var connected = true
+        let changed = MacHardware.confirmJoin(target: Data("Café".utf8), allowed: { true },
+            associated: { connected }, snapshot: { connected = false; return state }, wait: {})
+        XCTAssertEqual(changed.status, .unknown)
+    }
+
+    func testMacDetailOnlyReturnsRequestedValue() async throws {
+        let control = MacControl(vault: Storage())
+        for field in MacDetail.allCases {
+            let result = await control.local(.detail(field: field))
+            XCTAssertNil(result.snapshot)
+            XCTAssertNil(result.screen)
+            XCTAssertNil(result.canUnlock)
+            if [.model, .systemVersion, .build, .appearance].contains(field) {
+                XCTAssertEqual(result.status, .completed)
+            }
+            if result.status == .completed {
+                XCTAssertFalse(try XCTUnwrap(result.output).isEmpty)
+            } else {
+                XCTAssertEqual(result.status, .failed)
+                XCTAssertNil(result.output)
+            }
+        }
+    }
+
     func testAutomaticWiFiUsesSystemCredentialsAndRejectsDowngrade() {
         typealias Plan = MacHardware.JoinPlan
         XCTAssertEqual(Plan.select(.automatic, secured: true, known: true, savedProtected: true, mixed: false), .system)

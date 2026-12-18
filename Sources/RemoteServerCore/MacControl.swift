@@ -89,6 +89,7 @@ public final class MacControl: @unchecked Sendable {
     private func apply(_ action: MacAction, owner: UUID?, foregroundPhone: Bool, allowed: () -> Bool) throws -> MacResult {
         switch action {
         case .status: return MacResult(snapshot: MacHardware.read())
+        case .detail(let field): return MacHardware.detail(field)
         case .deviceStatus:
             var result = MacResult(snapshot: MacHardware.read())
             result.screen = MacHardware.screenStatus()
@@ -149,6 +150,10 @@ public final class MacControl: @unchecked Sendable {
             return try InstantHotspot.join(name, allowed: allowed)
         case .scan, .scanKnown: return try MacHardware.scan(includeKnown: action == .scanKnown)
         case .wifi(let enabled): return try MacHardware.wifi(enabled)
+        case .toggleWiFi: return try MacHardware.wifi(nil)
+        case .joinAndConfirm(let ssid, let password):
+            let mode: MacHardware.JoinMode = password.map { .password($0) } ?? .automatic
+            return try MacHardware.join(ssid, mode: mode, useMenu: true, confirm: true, allowed: allowed)
         case .networkDetails(let ssid): return try MacHardware.details(ssid)
         case .knownNetworks: return try MacHardware.scan(includeKnown: true, onlyKnown: true)
         case .joinKnown(let ssid): return try MacHardware.join(ssid, mode: .known, useMenu: foregroundPhone, allowed: allowed)

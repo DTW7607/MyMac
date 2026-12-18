@@ -64,28 +64,107 @@ enum MacHardware {
         return value
     }
 
-    static func audio(_ percent: Int?, preview: Bool = false) -> Int? {
+    static func detail(_ field: MacDetail) -> MacResult {
+        let display = CGMainDisplayID()
+        let value: String?
+        switch field {
+        case .name: value = SCDynamicStoreCopyComputerName(nil, nil) as String?
+        case .hostName: value = ProcessInfo.processInfo.hostName
+        case .model: value = systemString("hw.model")
+        case .systemVersion:
+            let version = ProcessInfo.processInfo.operatingSystemVersion
+            value = "\(version.majorVersion).\(version.minorVersion).\(version.patchVersion)"
+        case .build: value = systemString("kern.osversion")
+        case .screenWidth, .screenHeight:
+            let bounds = CGDisplayBounds(display)
+            let length = field == .screenWidth ? bounds.width : bounds.height
+            value = length > 0 ? String(Int(length)) : nil
+        case .brightness: value = DisplayBrightness.read().map(String.init)
+        case .appearance: value = UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark" ? "Dark" : "Light"
+        case .muted: value = defaultOutput().flatMap { muteState($0) }.map(String.init)
+        }
+        guard let value, !value.isEmpty else { return MacResult(.failed, "Mac detail unavailable.") }
+        var result = MacResult()
+        result.output = value
+        return result
+    }
+
+    private static func systemString(_ key: String) -> String? {
+        var size = 0
+        guard sysctlbyname(key, nil, &size, nil, 0) == 0, (2...256).contains(size) else { return nil }
+        var bytes = [UInt8](repeating: 0, count: size)
+        guard sysctlbyname(key, &bytes, &size, nil, 0) == 0 else { return nil }
+        return String(bytes: bytes.prefix { $0 != 0 }, encoding: .utf8)
+    }
+
+    private static func defaultOutput() -> AudioDeviceID? {
         var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultOutputDevice,
             mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
         var device = AudioDeviceID()
         var size = UInt32(MemoryLayout.size(ofValue: device))
         guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil,
                                          &size, &device) == noErr, device != kAudioObjectUnknown else { return nil }
-        address.mScope = kAudioDevicePropertyScopeOutput
+        return device
+    }
+
+    private static var muteAddress: AudioObjectPropertyAddress {
+        AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyMute, mScope: kAudioDevicePropertyScopeOutput,
+                                   mElement: kAudioObjectPropertyElementMain)
+    }
+
+    private static func muteState(_ device: AudioDeviceID) -> Bool? {
+        var address = muteAddress
+        var muted: UInt32 = 0
+        var size = UInt32(MemoryLayout.size(ofValue: muted))
+        guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &muted) == noErr else { return nil }
+        return muted != 0
+    }
+
+    // Mute is independent of the volume scalar. Never toggle it or write it
+    // on a read, a zero target, or an output without a mute control.
+    static func unmuteIfNeeded(percent: Int, muted: () -> Bool?, clear: () -> Bool) -> Bool {
+        guard percent > 0 else { return true }
+        guard let muted = muted() else { return false }
+        return !muted || clear()
+    }
+
+    private static func unmute(_ device: AudioDeviceID, percent: Int, preview: Bool) -> Bool {
+        var address = muteAddress
+        guard AudioObjectHasProperty(device, &address) else { return true }
+        return unmuteIfNeeded(percent: percent, muted: { muteState(device) }) {
+            var writable: DarwinBoolean = false
+            var off: UInt32 = 0
+            let size = UInt32(MemoryLayout.size(ofValue: off))
+            guard AudioObjectIsPropertySettable(device, &address, &writable) == noErr,
+                  writable.boolValue, defaultOutput() == device,
+                  AudioObjectSetPropertyData(device, &address, 0, nil, size, &off) == noErr else { return false }
+            if preview { return true }
+            for _ in 0..<4 {
+                if muteState(device) == false { return true }
+                Thread.sleep(forTimeInterval: 0.005)
+            }
+            return muteState(device) == false
+        }
+    }
+
+    static func audio(_ percent: Int?, preview: Bool = false) -> Int? {
+        guard let device = defaultOutput() else { return nil }
+        var address = muteAddress
         for selector in [kAudioHardwareServiceDeviceProperty_VirtualMainVolume, kAudioDevicePropertyVolumeScalar] {
             address.mSelector = selector
             guard AudioObjectHasProperty(device, &address) else { continue }
             var level: Float32 = 0
-            size = UInt32(MemoryLayout.size(ofValue: level))
+            var size = UInt32(MemoryLayout.size(ofValue: level))
             if let percent {
                 var writable: DarwinBoolean = false
                 guard AudioObjectIsPropertySettable(device, &address, &writable) == noErr,
                       writable.boolValue else { continue }
-                guard (0...100).contains(percent), isDefaultOutput(device) else { return nil }
+                guard (0...100).contains(percent), defaultOutput() == device else { return nil }
                 // A stale read may already equal the target during a reversal.
                 // Always submit the absolute level to supersede any pending write.
                 level = Float32(percent) / 100
                 guard AudioObjectSetPropertyData(device, &address, 0, nil, size, &level) == noErr else { return nil }
+                guard unmute(device, percent: percent, preview: preview) else { return nil }
                 if preview { return percent }
                 waitForLevel(level, device: device, address: address, attempts: 4)
             }
@@ -107,15 +186,6 @@ enum MacHardware {
         }
     }
 
-    private static func isDefaultOutput(_ expected: AudioDeviceID) -> Bool {
-        var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultOutputDevice,
-            mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
-        var current = AudioDeviceID()
-        var size = UInt32(MemoryLayout.size(ofValue: current))
-        return AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil,
-                                          &size, &current) == noErr && current == expected
-    }
-
     static func lock() -> MacResult {
         guard KeyInjector.isTrusted else { return MacResult(.denied, "Allow Accessibility on the Mac.") }
         guard let down = CGEvent(keyboardEventSource: nil, virtualKey: 12, keyDown: true),
@@ -128,10 +198,17 @@ enum MacHardware {
         return MacResult(.sent, "Lock request sent.")
     }
 
-    static func wifi(_ enabled: Bool) throws -> MacResult {
+    static func wifi(_ target: Bool?) throws -> MacResult {
         guard let card = CWWiFiClient.shared().interface() else { return noInterface }
-        if card.powerOn() != enabled { try card.setPower(enabled) }
-        return card.powerOn() == enabled ? MacResult(snapshot: read()) : MacResult(.unknown, "Check Wi-Fi power.")
+        return try changeWiFi(target, current: card.powerOn(), setPower: card.setPower, snapshot: read)
+    }
+
+    static func changeWiFi(_ target: Bool?, current: Bool, setPower: (Bool) throws -> Void,
+                           snapshot: () -> MacSnapshot) rethrows -> MacResult {
+        let enabled = target ?? !current
+        if current != enabled { try setPower(enabled) }
+        let state = snapshot()
+        return state.wifi == enabled ? MacResult(snapshot: state) : MacResult(.unknown, "Check Wi-Fi power.")
     }
 
     private static let noInterface = MacResult(.failed, "No Wi-Fi interface.")
@@ -401,7 +478,8 @@ enum MacHardware {
         try task.run()
     }
 
-    static func join(_ ssid: String, mode: JoinMode, useMenu: Bool, allowed: () -> Bool) throws -> MacResult {
+    static func join(_ ssid: String, mode: JoinMode, useMenu: Bool, confirm: Bool = false,
+                     allowed: () -> Bool) throws -> MacResult {
         guard let card = CWWiFiClient.shared().interface(), card.powerOn() else { return unavailable }
         let target = Data(ssid.utf8)
         let candidates = try card.scanForNetworks(withName: ssid).filter { $0.ssidData == target }
@@ -424,12 +502,19 @@ enum MacHardware {
             let current = card.security()
             return card.ssidData() == target && current != .unknown && (current == .none) == secured.isEmpty
         }
-        if connected() { return MacResult(snapshot: read()) }
+        func receipt() -> MacResult {
+            guard confirm else { return MacResult(.sent) }
+            return confirmJoin(target: target, allowed: allowed, associated: connected, snapshot: read)
+        }
+        if connected() { return confirm ? receipt() : MacResult(snapshot: read()) }
         guard allowed() else { return .unauthorized }
         switch plan {
         case .system:
             guard let interface = card.interfaceName else { return noInterface }
-            if useMenu, let result = WiFiMenu.submitKnown(ssid, allowed: allowed) { return result }
+            if useMenu, let result = WiFiMenu.submitKnown(ssid, allowed: allowed) {
+                guard confirm, result.status == .sent || result.status == .completed else { return result }
+                return receipt()
+            }
             guard allowed() else { return .unauthorized }
             try useSavedNetwork(interface: interface, ssid: ssid)
         case .ask: return enterprise ? manual : .passwordRequired
@@ -439,8 +524,23 @@ enum MacHardware {
         case .open: try card.associate(to: network, password: nil)
         case .mismatch, .unavailable: return mismatch
         }
-        // The system owns the transition. Report submission, and let the
-        // regular status stream reflect whichever network actually connects.
-        return MacResult(.sent)
+        return receipt()
+    }
+
+    // Shortcuts has no live status view. Observe the single submission without
+    // issuing another join, even if the old SSID disappears during the switch.
+    static func confirmJoin(target: Data, allowed: () -> Bool, associated: () -> Bool,
+                            snapshot: () -> MacSnapshot, wait: () -> Void = { Thread.sleep(forTimeInterval: 0.2) }) -> MacResult {
+        for attempt in 0...30 {
+            guard allowed() else { break }
+            if associated() {
+                let state = snapshot()
+                if state.wifi == true, state.ssid.map({ Data($0.utf8) }) == target, associated() {
+                    return MacResult(snapshot: state)
+                }
+            }
+            if attempt < 30 { wait() }
+        }
+        return MacResult(.unknown, "Could not confirm the Wi-Fi connection on your Mac.")
     }
 }

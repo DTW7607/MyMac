@@ -38,8 +38,12 @@ enum IntentDiagnostics {
                 report["actions"] = listing.status.rawValue
                 report["count"] = String(listing.actions?.count ?? 0)
                 let networks = try await ScanMacNetworks().perform()
-                report["scan"] = String(networks.value?.success == true &&
-                    networks.value?.names == networks.value?.networks.map(\.wifiName))
+                report["scanCount"] = String(networks.value?.count ?? 0)
+                report["scan"] = String(networks.value?.isEmpty == false &&
+                    networks.value?.allSatisfy { !$0.wifiName.isEmpty } == true)
+                let detail = GetMacDetails()
+                detail.detail = .name
+                report["detail"] = String(try await detail.perform().value?.isEmpty == false)
                 // Invalid identifier exercises the failure path without executing anything.
                 let invalid = RunMacOperation()
                 invalid.operation = OperationOption(id: "invalid", name: "Invalid")

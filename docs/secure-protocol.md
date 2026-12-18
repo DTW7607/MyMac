@@ -49,6 +49,7 @@ device-specific grants. Both run with the Mac user's privileges.
 | Secure control | `64B1C682-BC10-48CF-93F5-8242F02396DD` | Client write with response; server notify |
 | Secure input | `3F728627-E19A-4DF6-84CB-81E06DA0C7E9` | Client write with/without response |
 | System controls v1 | `CD8B3751-BD8A-4019-A62A-436D5CCED4F2` | Static read-only marker, byte 1 |
+| Shortcuts details, Wi-Fi toggle and confirmed join | `00D7BE10-6BF2-4CAF-B010-DAA9BC2B7B0F` | Static read-only marker, byte 1 |
 | Instant Hotspot | `2C81D751-1243-40BE-80A8-B1D9B9E5953F` | Static read-only marker, byte 1 |
 | Profile-aware Wi-Fi scan | `9586D9DC-F22F-49C0-A653-231F66B2474B` | Static read-only marker, byte 1 |
 | Slider previews | `83BD97CA-2765-4C9E-A90A-527C897CC09D` | Static read-only marker, byte 1 |
@@ -364,9 +365,10 @@ Disconnection always discards this state and requires a new handshake.
 | Discover and select Instant Hotspots | Yes | No | No |
 | Open Siri or ask a question on the unlocked Mac | Yes | No | No |
 | Slider preview (tag 18) | Yes | No | No |
-| Brightness, display controls, and explicitly granted manual unlock | Yes | No | No |
+| Change brightness, display controls, and explicitly granted manual unlock | Yes | No | No |
 | Network details and shortcut artwork | Yes | No | No |
-| Full scan, join arbitrary SSID, supply custom input | Yes | Yes | No |
+| Read an individual Mac detail and toggle Wi-Fi power | Yes | Yes | Yes |
+| Full scan, join arbitrary SSID (including confirmed join), supply custom input | Yes | Yes | No |
 | Status, lock, volume, Wi-Fi power, list/join nearby known networks, list/run shortcuts and granted scripts | Yes | Yes | Yes |
 
 Validate at both endpoints. Volume is 0..100, SSID is 1..32 UTF-8 bytes,
@@ -374,6 +376,28 @@ password at most 256 bytes, neither may contain NUL. Omitted join password
 in `join` requests a protected network using Mac-managed credentials. An
 explicit empty password requests an open network. A nonempty password passes
 only to CoreWLAN, never as a process argument.
+
+For the Shortcuts marker, use these additional tag 15 actions and the
+existing tag 16 result shape. Without the marker fail locally with an update
+requirement. No changes to tag 17, old actions, or widget storage.
+
+- `detail(field:)` takes one case of `MacDetail` and returns only its value in
+  `output`. The fields are `name`, `hostName`, `model`, `systemVersion`, `build`,
+  `screenWidth`, `screenHeight` (main display points), `brightness` (0–100),
+  `appearance` (Light or Dark) and `muted` (true or false). Unavailable fields
+  return a failure. Reading brightness grants no display control.
+- `toggleWiFi` reads power on the serialized Mac control queue, inverts it once
+  and verifies the result in a fresh snapshot. Never replay a toggle.
+- `joinAndConfirm(ssid:password:)` requires phone or automation scope. Apply
+  the same size, NUL, profile and security checks as an ordinary join. Omit
+  the password for automatic selection. A supplied password is for a secured
+  network only. Both scopes may select a matching saved network via the
+  unlocked Mac's Wi-Fi menu. Require Accessibility and an exact known row.
+  No second submission after pressing a row. Observe for up to six seconds,
+  subject to the live authorization deadline. Only report `completed` with
+  a fresh snapshot matching the SSID bytes and a verified association with
+  the expected open or secured state. An unconfirmed submission is `unknown`.
+  No Internet reachability check, recovery or retry.
 
 The additional read-only profile scan marker allows a phone or automation
 client to request `{"scanKnown":{}}` on the encrypted request lane. The Mac can

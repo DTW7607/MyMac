@@ -156,6 +156,11 @@ public struct ActionReference: Identifiable, Codable, Equatable, Sendable {
     }
 }
 
+/// Additional read-only fields requested individually by Shortcuts.
+public enum MacDetail: String, Codable, CaseIterable, Sendable {
+    case name, hostName, model, systemVersion, build, screenWidth, screenHeight, brightness, appearance, muted
+}
+
 public enum MacAction: Sendable, Equatable, Codable {
     case status, lock, scan, scanKnown, presets, actions
     case scanWiFi, joinHotspot(name: String)
@@ -163,6 +168,9 @@ public enum MacAction: Sendable, Equatable, Codable {
     case networkDetails(ssid: String)
     case networkConfiguration(ssid: String)
     case deviceStatus
+    case detail(field: MacDetail)
+    case toggleWiFi
+    case joinAndConfirm(ssid: String, password: String?)
     case displayControls
     case brightness(percent: Int)
     case unlock
@@ -190,8 +198,9 @@ public enum MacAction: Sendable, Equatable, Codable {
         case .scanWiFi, .joinHotspot: return scope == .phone
         case .displayControls, .brightness, .unlock, .artworkChanges, .openSiri, .askSiri: return scope == .phone
         case .save, .delete, .networkDetails, .networkConfiguration, .shortcutArtwork: return scope == .phone
-        case .scan, .scanKnown, .join, .joinAutomatic: return scope != .watch
+        case .scan, .scanKnown, .join, .joinAutomatic, .joinAndConfirm: return scope != .watch
         case .run(_, let input): return scope != .watch || input == nil
+        case .detail, .toggleWiFi: return true
         case .status, .deviceStatus, .lock, .volume, .wifi, .connect, .presets, .actions, .knownNetworks, .joinKnown, .actionPage: return true
         }
     }
@@ -225,7 +234,7 @@ public enum MacAction: Sendable, Equatable, Codable {
             guard (1...4).contains(ids.count), Set(ids).count == ids.count else { throw SecureWireError.malformed }
         case .joinKnown(let ssid), .joinAutomatic(let ssid), .networkDetails(let ssid), .networkConfiguration(let ssid):
             try checkNetwork(ssid, nil)
-        case .join(let ssid, let password):
+        case .join(let ssid, let password), .joinAndConfirm(let ssid, let password):
             try checkNetwork(ssid, password)
         case .run(_, let input):
             guard (input?.utf8.count ?? 0) <= 2048 else { throw SecureWireError.oversized }

@@ -1,36 +1,36 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "Check my Mac with ${applicationName}": {
+    "Get Mac ${detail} with ${applicationName}": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check my Mac with ${applicationName}"
+            "value": "Get Mac ${detail} with ${applicationName}"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "用${applicationName}查看我的 Mac 状态"
+            "value": "用${applicationName}获取 Mac 的${detail}"
           }
         }
       }
     },
-    "Get Mac status with ${applicationName}": {
+    "Get Mac details with ${applicationName}": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Get Mac status with ${applicationName}"
+            "value": "Get Mac details with ${applicationName}"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "用${applicationName}查询 Mac 状态"
+            "value": "用${applicationName}获取 Mac 的详细信息"
           }
         }
       }

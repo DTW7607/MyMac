@@ -7,13 +7,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allow authorized scripts to control the apps you choose."
+            "value": "Read shortcut colors and icons and let authorized scripts control the apps you choose."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "允许已授权的脚本控制你选择的应用。"
+            "value": "读取快捷指令的颜色和图标，并允许已授权的脚本控制你选择的应用。"
           }
         }
       }
@@ -31,6 +31,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "使用蓝牙连接设备，控制附近的 Mac。"
+          }
+        }
+      }
+    },
+    "NSFaceIDUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verify your identity before requesting a Mac unlock."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在请求解锁 Mac 前验证你的身份。"
           }
         }
       }
@@ -65,6 +82,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "用于读取此 Mac 的无线网络名称和查找附近的网络。"
+          }
+        }
+      }
+    },
+    "NSMicrophoneUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the microphone to dictate a question on this iPhone."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用麦克风在此 iPhone 上听写要询问 Siri 的问题。"
+          }
+        }
+      }
+    },
+    "NSSpeechRecognitionUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Convert speech to editable text on this iPhone before sending it to your Mac."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在此 iPhone 上将语音转为可编辑的文字，确认发送后再交给 Mac。"
           }
         }
       }

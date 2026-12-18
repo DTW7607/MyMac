@@ -24,7 +24,7 @@ struct AutomationAccess: View {
                     Spacer()
                     Button("Open Settings") { center.open("Privacy_Automation") }
                 }
-                Text("Only for scripts that control another app. Open that app, select it below and request access. macOS lists MyMac in Automation after a request.")
+                Text("Allow Shortcuts Events to show original shortcut icons and colors. For scripts, open the target app, select it below and request access.")
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 HStack {
                     Picker("Target App", selection: $selection) {
@@ -47,7 +47,7 @@ struct AutomationAccess: View {
         .padding(.vertical, 4)
         .onChange(of: activity, initial: true) { _, state in
             guard state != .inactive || apps.isEmpty else { return }
-            var available: [String: String] = [:]
+            var available = ["com.apple.shortcuts.events": "Shortcuts Events"]
             for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular {
                 guard let id = app.bundleIdentifier, id != Bundle.main.bundleIdentifier else { continue }
                 available[id] = app.localizedName ?? id
@@ -66,6 +66,13 @@ struct AutomationAccess: View {
         checking = true
         Task {
             let result = await Task.detached {
+                if prompt && id == "com.apple.shortcuts.events",
+                   NSRunningApplication.runningApplications(withBundleIdentifier: id).isEmpty {
+                    let options = NSWorkspace.OpenConfiguration()
+                    options.activates = false
+                    let url = URL(fileURLWithPath: "/System/Library/CoreServices/Shortcuts Events.app")
+                    _ = try? await NSWorkspace.shared.openApplication(at: url, configuration: options)
+                }
                 let target = NSAppleEventDescriptor(bundleIdentifier: id)
                 return AEDeterminePermissionToAutomateTarget(target.aeDesc, typeWildCard, typeWildCard, prompt)
             }.value

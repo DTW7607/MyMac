@@ -4,12 +4,29 @@ import RemoteSecurity
 
 /// Serializes Keychain edits, Wi-Fi operations and user actions off the Bluetooth queue.
 public final class MacControl: @unchecked Sendable {
-    public static let volumeFeedback = Notification.Name("LazyRemoteVolumeFeedback")
-    private let work = DispatchQueue(label: "remote.mac.control")
+    let work = DispatchQueue(label: "remote.mac.control")
+    // Previews and commits share ordering without waiting for Shortcuts,
+    // Wi-Fi scans, AppleScript or the Siri response loop.
+    let levels = DispatchQueue(label: "remote.mac.levels", qos: .userInteractive)
+    var nextUnlock = ContinuousClock.now
+    var screenSaverActive = false
+
+    public func screenSaverChanged(active: Bool) {
+        work.async { self.screenSaverActive = active }
+    }
+
+    private let siriWork = DispatchQueue(label: "remote.mac.siri")
+    private let siri = SiriController.Presentation()
+
+    func dismissSiri(_ session: UUID) {
+        siriWork.async { self.siri.dismiss(session) }
+    }
+
     private let sampling = DispatchQueue(label: "remote.mac.status")
-    private let vault: any SecureKeyStore
+    let vault: any SecureKeyStore
 
     private let shortcuts: @Sendable () throws -> [ActionReference]
+    private let readArtwork: @Sendable ([UUID]) -> [ShortcutArtwork]
     private let launch: @Sendable (LocalOperation, String?) throws -> MacResult
     private var catalog: (items: [ActionReference], expires: ContinuousClock.Instant)?
 
@@ -18,9 +35,11 @@ public final class MacControl: @unchecked Sendable {
     }
 
     init(vault: any SecureKeyStore, shortcuts: @escaping @Sendable () throws -> [ActionReference],
+         readArtwork: @escaping @Sendable ([UUID]) -> [ShortcutArtwork] = ShortcutIcons.read,
          launch: @escaping @Sendable (LocalOperation, String?) throws -> MacResult = { try $0.run($1) }) {
         self.vault = vault
         self.shortcuts = shortcuts
+        self.readArtwork = readArtwork
         self.launch = launch
     }
 
@@ -34,13 +53,26 @@ public final class MacControl: @unchecked Sendable {
         }
     }
 
-    func execute(_ action: MacAction, owner: UUID?, allowed: @escaping @Sendable () -> Bool,
+    func execute(_ action: MacAction, owner: UUID?, siriSession: UUID? = nil,
+                 foregroundPhone: Bool = false, allowed: @escaping @Sendable () -> Bool,
                  completion: @escaping @Sendable (MacResult) -> Void) {
-        work.async {
-            guard allowed() else { completion(.unauthorized); return }
+        let startBy = ContinuousClock.now + .seconds(10)
+        let executor: DispatchQueue = switch action {
+        case .openSiri, .askSiri: siriWork
+        case .volume, .brightness: levels
+        default: work
+        }
+        executor.async {
+            guard ContinuousClock.now < startBy, allowed() else { completion(.unauthorized); return }
             do {
                 try action.validate()
-                let value = try self.apply(action, owner: owner, allowed: allowed)
+                let value: MacResult
+                switch action {
+                case .openSiri, .askSiri:
+                    guard owner != nil, let siriSession else { completion(.unauthorized); return }
+                    value = SiriController.perform(action, session: siriSession, presentation: self.siri, allowed: allowed)
+                default: value = try self.apply(action, owner: owner, foregroundPhone: foregroundPhone, allowed: allowed)
+                }
                 if value.json.utf8.count > 3000 {
                     completion(MacResult(value.status, "Result too long. Output unavailable."))
                 } else { completion(value) }
@@ -54,9 +86,53 @@ public final class MacControl: @unchecked Sendable {
         }
     }
 
-    private func apply(_ action: MacAction, owner: UUID?, allowed: () -> Bool) throws -> MacResult {
+    private func apply(_ action: MacAction, owner: UUID?, foregroundPhone: Bool, allowed: () -> Bool) throws -> MacResult {
         switch action {
         case .status: return MacResult(snapshot: MacHardware.read())
+        case .deviceStatus:
+            var result = MacResult(snapshot: MacHardware.read())
+            result.screen = MacHardware.screenStatus()
+            return result
+        case .networkConfiguration(let ssid): return try MacHardware.details(ssid, extended: true)
+        case .displayControls:
+            var state = MacResult()
+            state.screen = MacHardware.screenStatus()
+            state.brightness = DisplayBrightness.read()
+            state.canUnlock = owner != nil && owner == (try? unlockOwner())
+            return state
+        case .brightness(let percent):
+            guard allowed(), let actual = DisplayBrightness.set(percent) else {
+                return MacResult(.failed, "Brightness is unavailable for this display.")
+            }
+            var state = MacResult()
+            state.brightness = actual
+            return state
+        case .openSiri, .askSiri: return .unauthorized
+        case .unlock:
+            return try unlock(owner: owner, allowed: allowed)
+        case .shortcutArtwork(let ids), .artworkChanges(let ids, _):
+            guard owner != nil else { return .unauthorized }
+            let items: [ActionReference]
+            if let catalog, catalog.expires > .now {
+                items = catalog.items
+            } else {
+                items = try shortcuts()
+                catalog = (items, .now + .seconds(45))
+            }
+            let available = Set(items.map(\.id))
+            guard allowed() else { return .unauthorized }
+            var result = MacResult()
+            let artwork = readArtwork(ids.filter { available.contains($0) })
+            #if DEBUG
+            RemoteLog(category: "artwork").info(artwork.isEmpty ? "Artwork check completed without masks" : "Artwork fingerprints checked")
+            #endif
+            if case .artworkChanges(_, let known) = action {
+                let fingerprints = Dictionary(uniqueKeysWithValues: zip(ids, known))
+                result.artwork = artwork.filter { fingerprints[$0.id] != $0.fingerprint }
+            } else {
+                result.artwork = artwork
+            }
+            return result
         case .volume(let percent):
             guard let actual = MacHardware.audio(percent) else {
                 return MacResult(.failed, "This audio output has no adjustable volume.")
@@ -65,15 +141,21 @@ public final class MacControl: @unchecked Sendable {
             state.volume = actual
             return MacResult(snapshot: state)
         case .lock: return MacHardware.lock()
+        case .scanWiFi:
+            guard foregroundPhone, allowed() else { return .unauthorized }
+            return try MacHardware.scan(includeKnown: true, includeHotspots: true)
+        case .joinHotspot(let name):
+            guard foregroundPhone, allowed() else { return .unauthorized }
+            return try InstantHotspot.join(name, allowed: allowed)
         case .scan, .scanKnown: return try MacHardware.scan(includeKnown: action == .scanKnown)
         case .wifi(let enabled): return try MacHardware.wifi(enabled)
         case .networkDetails(let ssid): return try MacHardware.details(ssid)
         case .knownNetworks: return try MacHardware.scan(includeKnown: true, onlyKnown: true)
-        case .joinKnown(let ssid): return try MacHardware.join(ssid, mode: .known, allowed: allowed)
-        case .joinAutomatic(let ssid): return try MacHardware.join(ssid, mode: .automatic, allowed: allowed)
+        case .joinKnown(let ssid): return try MacHardware.join(ssid, mode: .known, useMenu: foregroundPhone, allowed: allowed)
+        case .joinAutomatic(let ssid): return try MacHardware.join(ssid, mode: .automatic, useMenu: foregroundPhone, allowed: allowed)
         case .join(let ssid, let password):
             let mode: MacHardware.JoinMode = password.map { $0.isEmpty ? .open : .password($0) } ?? .protected
-            return try MacHardware.join(ssid, mode: mode, allowed: allowed)
+            return try MacHardware.join(ssid, mode: mode, useMenu: foregroundPhone, allowed: allowed)
         case .presets, .save, .connect, .delete:
             return MacResult(.failed, "Connect by network name instead of a Wi-Fi preset.")
         case .actions: return try page(owner: owner, after: nil)

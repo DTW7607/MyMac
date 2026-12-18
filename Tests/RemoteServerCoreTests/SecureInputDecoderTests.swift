@@ -15,6 +15,41 @@ final class SecureInputDecoderTests: XCTestCase {
         )
     }
 
+    func testDismissSiriIsAnEmptyControlOnlySignal() throws {
+        let message = SecureMessage.dismissSiri
+        XCTAssertEqual(try message.encoded(), Data([19]))
+        XCTAssertEqual(try SecureMessage(wire: Data([19])), message)
+        XCTAssertThrowsError(try SecureMessage(wire: Data([19, 1])))
+        var (client, server) = try sessions()
+        let invalid = try client.seal(message.encoded(), lane: .clientInput)
+        XCTAssertThrowsError(try SecureInputDecoder.decode(invalid, session: &server, approved: true))
+        let record = try client.seal(message.encoded(), lane: .clientControl)
+        XCTAssertEqual(try SecureMessage(wire: server.open(record, lane: .clientControl)), message)
+        XCTAssertThrowsError(try server.open(record, lane: .clientControl))
+    }
+
+    func testLevelPreviewIsBoundedAndUsesApprovedInputOnly() throws {
+        var (client, server) = try sessions()
+        for channel in SliderChannel.allCases {
+            for percent in [0, 37, 100] {
+                let message = SecureMessage.levelPreview(channel, percent: percent)
+                XCTAssertEqual(try message.encoded(), Data([18, channel.rawValue, UInt8(percent)]))
+                let record = try client.seal(message.encoded(), lane: .clientInput)
+                XCTAssertThrowsError(try SecureInputDecoder.decode(record, session: &server, approved: false))
+                XCTAssertEqual(try SecureInputDecoder.decode(record, session: &server, approved: true), message)
+                XCTAssertThrowsError(try SecureInputDecoder.decode(record, session: &server, approved: true))
+            }
+            for percent in [-1, 101] {
+                XCTAssertThrowsError(try SecureMessage.levelPreview(channel, percent: percent).encoded())
+            }
+        }
+        for bytes: [UInt8] in [[18], [18, 0], [18, 2, 0], [18, 1, 101], [18, 0, 5, 1]] {
+            XCTAssertThrowsError(try SecureMessage(wire: Data(bytes)))
+        }
+        let other = try client.seal(Data([18, 1, 50]), lane: .clientControl)
+        XCTAssertThrowsError(try SecureInputDecoder.decode(other, session: &server, approved: true))
+    }
+
     func testApprovalRequiredAndRevocationBlocksInput() throws {
         var (client, server) = try sessions()
         let key = SecureMessage.key(KeyEvent(command: .up, isDown: true))

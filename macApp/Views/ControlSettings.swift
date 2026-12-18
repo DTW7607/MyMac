@@ -20,6 +20,7 @@ struct ControlSettings: View {
                 }
             }
             if let message { Text(localizedMessage(message)).foregroundStyle(.secondary) }
+            UnlockSettings(model: model)
             Section("Mac Shortcuts") {
                 Text("Paired devices can run all current and future shortcuts on this Mac, even when the iPhone is locked.")
                 Link("Open Shortcuts", destination: URL(string: "shortcuts://")!)
@@ -66,6 +67,65 @@ struct ControlSettings: View {
         message = nil
         do { operations = try await model.control.operations() }
         catch { message = "Unable to load authorized scripts." }
+    }
+}
+
+private struct UnlockSettings: View {
+    let model: ServerViewModel
+    @State private var selected: UUID?
+    @State private var owner: UUID?
+    @State private var password = ""
+    @State private var saving = false
+    @State private var failure = false
+    private var phones: [PairedDevice] { model.approvedDevices.filter { $0.scope == .phone } }
+
+    var body: some View {
+        Section("Remote Unlock") {
+            if let owner {
+                LabeledContent("Authorized iPhone", value: phones.first { $0.id == owner }.map {
+                    "\($0.name) · \($0.shortID)"
+                } ?? String(localized: "Removed device"))
+                Button("Disable and Delete Password", role: .destructive) { save(nil) }
+                    .disabled(saving)
+            } else {
+                Picker("iPhone", selection: $selected) {
+                    Text("Choose a paired iPhone").tag(UUID?.none)
+                    ForEach(phones) { phone in
+                        Text(verbatim: "\(phone.name) · \(phone.shortID)").tag(Optional(phone.id))
+                    }
+                }
+                SecureField("Mac login password", text: $password)
+                    .privacySensitive()
+                Button("Enable Remote Unlock") {
+                    guard let selected, phones.contains(where: { $0.id == selected }) else { return }
+                    save(selected)
+                }.disabled(saving || password.isEmpty || selected == nil)
+            }
+            if failure { Text("Could not update Remote Unlock. Check Keychain access.").foregroundStyle(.red) }
+            Text("The login password stays in this Mac’s Keychain. Only the selected phone can request an unlock after identity verification. Requires Accessibility.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .task(id: phones.map(\.id)) {
+            do { owner = try await model.control.authorizedPhone() }
+            catch { failure = true }
+        }
+        .onDisappear { password = "" }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { _ in password = "" }
+    }
+
+    private func save(_ id: UUID?) {
+        let value = password
+        password = ""
+        saving = true
+        failure = false
+        Task {
+            defer { saving = false }
+            do {
+                try await model.control.configureUnlock(phone: id, password: value)
+                owner = id
+                selected = nil
+            } catch { failure = true }
+        }
     }
 }
 

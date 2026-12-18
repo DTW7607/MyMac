@@ -1,6 +1,12 @@
 import Foundation
 
+public enum SliderChannel: UInt8, Sendable, CaseIterable {
+    case volume = 0, brightness = 1
+}
+
 public enum SecureMessage: Sendable, Equatable {
+    case dismissSiri
+    case levelPreview(SliderChannel, percent: Int)
     case key(KeyEvent)
     case pointer(PointerEvent)
     case text(id: UInt64, value: String)
@@ -38,6 +44,10 @@ public enum SecureMessage: Sendable, Equatable {
             return try Self.encodePayload(16, result, id: id)
         case .snapshot(let state):
             return try Self.encodePayload(17, state)
+        case .dismissSiri: return Data([19])
+        case .levelPreview(let channel, let percent):
+            guard (0...100).contains(percent) else { throw SecureWireError.malformed }
+            return Data([18, channel.rawValue, UInt8(percent)])
         case .key(let event):
             return Data([1]) + event.encoded
         case .pointer(let event):
@@ -93,6 +103,13 @@ public enum SecureMessage: Sendable, Equatable {
             } else {
                 self = .result(id: id, value: try Self.decodePayload(Data(bytes[9...])))
             }
+        case 19:
+            guard bytes.count == 1 else { throw SecureWireError.malformed }
+            self = .dismissSiri
+        case 18:
+            guard bytes.count == 3, let channel = SliderChannel(rawValue: bytes[1]), bytes[2] <= 100
+            else { throw SecureWireError.malformed }
+            self = .levelPreview(channel, percent: Int(bytes[2]))
         case 17:
             self = .snapshot(try Self.decodePayload(payload))
         case 1:

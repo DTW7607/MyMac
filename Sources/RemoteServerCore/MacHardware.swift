@@ -4,27 +4,40 @@ import CoreGraphics
 import CoreWLAN
 import Foundation
 import IOKit.ps
+import Network
 import RemoteProtocol
 import SystemConfiguration
 
-/// One real volume-key event requests the macOS HUD. Stage at the adjacent
-/// system notch, then restore the exact target after the key has settled.
-struct VolumeStep: Equatable {
-    let anchor: Float32
-    let command: Command
-
-    init?(current: Float32, target: Int) {
-        guard (0...1).contains(current), (0...100).contains(target),
-              Int((current * 100).rounded()) != target else { return nil }
-        let notch = target == 0 ? 0 : max(1, (target * 16 + 50) / 100)
-        // Even a tiny downward move must not stage a louder notch first.
-        let up = notch > 0 && Float32(notch + 1) / 16 > current
-        command = up ? .volumeUp : .volumeDown
-        anchor = Float32(notch + (up ? -1 : 1)) / 16
-    }
-}
-
 enum MacHardware {
+    /// A sample is an absolute target. Never queue relative keystrokes based
+    /// on a previous sample or wait for an asynchronous audio readback here.
+    @discardableResult static func preview(_ channel: SliderChannel, percent: Int) -> Int? {
+        guard (0...100).contains(percent) else { return nil }
+        switch channel {
+        case .volume: return audio(percent, preview: true)
+        case .brightness: return DisplayBrightness.set(percent)
+        }
+    }
+
+    static func screenStatus() -> ScreenStatus {
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        var displays = [CGDirectDisplayID](repeating: 0, count: 64)
+        var count: UInt32 = 0
+        let status = CGGetOnlineDisplayList(UInt32(displays.count), &displays, &count)
+        let awake = status == .success && count > 0
+            ? displays.prefix(Int(count)).contains { CGDisplayIsAsleep($0) == 0 } : nil
+        return ScreenStatus(locked: isLocked(session), displayOn: awake)
+    }
+
+    static func isLocked(_ session: [String: Any]?) -> Bool? {
+        guard let session else { return nil }
+        if let locked = session["CGSSessionScreenIsLocked"] as? Bool { return locked }
+        // WindowServer omits the lock key on an unlocked console.
+        guard session[kCGSessionOnConsoleKey as String] as? Bool == true,
+              session[kCGSessionLoginDoneKey as String] as? Bool == true else { return nil }
+        return false
+    }
+
     static func read() -> MacSnapshot {
         var value = MacSnapshot()
         if let wifi = CWWiFiClient.shared().interface() {
@@ -51,7 +64,7 @@ enum MacHardware {
         return value
     }
 
-    static func audio(_ percent: Int?) -> Int? {
+    static func audio(_ percent: Int?, preview: Bool = false) -> Int? {
         var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultOutputDevice,
             mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
         var device = AudioDeviceID()
@@ -68,48 +81,13 @@ enum MacHardware {
                 var writable: DarwinBoolean = false
                 guard AudioObjectIsPropertySettable(device, &address, &writable) == noErr,
                       writable.boolValue else { continue }
-                guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &level) == noErr,
-                      (0...1).contains(level) else { continue }
-                let original = level
-                var native = false
-                if let step = VolumeStep(current: original, target: percent),
-                   KeyInjector.isTrusted, !muted(device) {
-                    var anchor = step.anchor
-                    if AudioObjectSetPropertyData(device, &address, 0, nil, size, &anchor) == noErr {
-                        // The control executor is serial and never runs on the main queue.
-                        let output = device
-                        native = DispatchQueue.main.sync {
-                            guard isDefaultOutput(output) else { return false }
-                            KeyInjector().tap(step.command)
-                            return true
-                        }
-                        if native {
-                            // Hardware keys are asynchronous. As soon as the device
-                            // acknowledges the step, release the next slider update.
-                            let expected = anchor + (step.command == .volumeUp ? 1 : -1) / Float32(16)
-                            waitForLevel(expected, device: device, address: address, attempts: 18)
-                        }
-                    }
-                }
-                guard isDefaultOutput(device) else {
-                    var restore = original
-                    _ = AudioObjectSetPropertyData(device, &address, 0, nil, size, &restore)
-                    return nil
-                }
+                guard (0...100).contains(percent), isDefaultOutput(device) else { return nil }
+                // A stale read may already equal the target during a reversal.
+                // Always submit the absolute level to supersede any pending write.
                 level = Float32(percent) / 100
-                guard AudioObjectSetPropertyData(device, &address, 0, nil, size, &level) == noErr else {
-                    var restore = original
-                    _ = AudioObjectSetPropertyData(device, &address, 0, nil, size, &restore)
-                    return nil
-                }
-                waitForLevel(level, device: device, address: address, attempts: 8)
-                if !native, AudioObjectGetPropertyData(device, &address, 0, nil, &size, &level) == noErr,
-                   (0...1).contains(level) {
-                    let actual = Int((level * 100).rounded())
-                    DispatchQueue.main.async {
-                        NotificationCenter.default.post(name: MacControl.volumeFeedback, object: actual)
-                    }
-                }
+                guard AudioObjectSetPropertyData(device, &address, 0, nil, size, &level) == noErr else { return nil }
+                if preview { return percent }
+                waitForLevel(level, device: device, address: address, attempts: 4)
             }
             if AudioObjectGetPropertyData(device, &address, 0, nil, &size, &level) == noErr,
                level.isFinite, (0...1).contains(level) { return Int((level * 100).rounded()) }
@@ -123,9 +101,9 @@ enum MacHardware {
         var actual: Float32 = 0
         var size = UInt32(MemoryLayout.size(ofValue: actual))
         for _ in 0..<attempts {
-            Thread.sleep(forTimeInterval: 0.01)
             if AudioObjectGetPropertyData(device, &property, 0, nil, &size, &actual) == noErr,
                abs(actual - expected) < 0.005 { break }
+            Thread.sleep(forTimeInterval: 0.005)
         }
     }
 
@@ -136,14 +114,6 @@ enum MacHardware {
         var size = UInt32(MemoryLayout.size(ofValue: current))
         return AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil,
                                           &size, &current) == noErr && current == expected
-    }
-
-    private static func muted(_ device: AudioDeviceID) -> Bool {
-        var address = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyMute,
-            mScope: kAudioDevicePropertyScopeOutput, mElement: kAudioObjectPropertyElementMain)
-        var flag = UInt32()
-        var size = UInt32(MemoryLayout.size(ofValue: flag))
-        return AudioObjectGetPropertyData(device, &address, 0, nil, &size, &flag) == noErr && flag != 0
     }
 
     static func lock() -> MacResult {
@@ -192,9 +162,20 @@ enum MacHardware {
         return "secured"
     }
 
-    static func scan(includeKnown: Bool, onlyKnown: Bool = false) throws -> MacResult {
+    static func scan(includeKnown: Bool, onlyKnown: Bool = false, includeHotspots: Bool = false) throws -> MacResult {
         guard let card = CWWiFiClient.shared().interface(), card.powerOn() else { return unavailable }
-        let networks = try card.scanForNetworks(withName: nil)
+        let browser = includeHotspots ? InstantHotspot.browse() : nil
+        defer { browser?.stop() }
+        let networks: Set<CWNetwork>
+        do { networks = try card.scanForNetworks(withName: nil) }
+        catch {
+            guard let names = browser?.names(), !names.isEmpty else { throw error }
+            var partial = MacResult(.completed, unavailable.reason)
+            partial.networks = []
+            partial.hotspots = Array(names.prefix(8))
+            if names.count > 8 { partial.truncated = true }
+            return partial
+        }
         let saved = includeKnown ? savedProfiles(card) : [:]
         var strongest: [Data: NearbyNetwork] = [:]
         for network in networks {
@@ -215,8 +196,16 @@ enum MacHardware {
             }
             strongest[data] = candidate
         }
-        if !networks.isEmpty && networks.allSatisfy({ $0.ssid == nil }) { return unavailable }
         var result = MacResult()
+        if let browser {
+            let names = browser.names()
+            result.hotspots = Array(names.prefix(8))
+            if names.count > 8 { result.truncated = true }
+        }
+        if !networks.isEmpty && networks.allSatisfy({ $0.ssid == nil }) {
+            if result.hotspots?.isEmpty != false { return unavailable }
+            result.reason = unavailable.reason
+        }
         result.networks = []
         for item in strongest.values.sorted(by: { $0.rssi > $1.rssi }) {
             result.networks?.append(item)
@@ -229,7 +218,7 @@ enum MacHardware {
         return result
     }
 
-    static func details(_ ssid: String) throws -> MacResult {
+    static func details(_ ssid: String, extended: Bool = false) throws -> MacResult {
         guard let card = CWWiFiClient.shared().interface(), card.powerOn() else { return unavailable }
         let target = Data(ssid.utf8)
         let active = card.ssidData() == target
@@ -252,9 +241,26 @@ enum MacHardware {
             if let device = card.interfaceName,
                let store = SCDynamicStoreCreate(nil, "MyMac" as CFString, nil, nil),
                let state = SCDynamicStoreCopyMultiple(store, nil,
-                    ["State:/Network/Service/[^/]+/IPv4", "State:/Network/Service/[^/]+/DNS"] as CFArray)
+                    ["State:/Network/Service/[^/]+/(IPv4|IPv6|DNS|Proxies)",
+                     "Setup:/Network/Service/[^/]+/(IPv4|DNS|Proxies)"] as CFArray)
                     as? [String: [String: Any]] {
-                addAddresses(to: &info, device: device, state: state)
+                addAddresses(to: &info, device: device, state: state, extended: extended)
+            }
+            if extended {
+                if let device = card.interfaceName {
+                    info.wifiAddress = linkAddress(device)
+                    info.lowDataMode = constrainedWiFi(device)
+                }
+                switch card.activePHYMode().rawValue {
+                case 1: info.wifiType = "802.11a"
+                case 2: info.wifiType = "802.11b"
+                case 3: info.wifiType = "802.11g"
+                case 4: info.wifiType = "4 (802.11n)"
+                case 5: info.wifiType = "5 (802.11ac)"
+                case 6: info.wifiType = "6 (802.11ax)"
+                case 7: info.wifiType = "7 (802.11be)"
+                default: break
+                }
             }
             guard card.ssidData() == target else { return MacResult(.failed, "Network changed. Try again.") }
         } else {
@@ -288,15 +294,78 @@ enum MacHardware {
     }
 
     // Never substitute the default route. It may belong to Ethernet or a VPN.
-    static func addAddresses(to info: inout NetworkDetails, device: String, state: [String: [String: Any]]) {
-        guard info.connected, let (key, ip) = state.first(where: {
-            $0.key.hasSuffix("/IPv4") && $0.value["InterfaceName"] as? String == device
-        }) else { return }
-        info.address = (ip["Addresses"] as? [String])?.first
-        info.subnet = (ip["SubnetMasks"] as? [String])?.first
-        info.router = ip["Router"] as? String
-        let servers = state[String(key.dropLast(4)) + "DNS"]?["ServerAddresses"] as? [String]
-        info.dns = servers.map { Array($0.prefix(8)) }
+    static func addAddresses(to info: inout NetworkDetails, device: String,
+                             state: [String: [String: Any]], extended: Bool = false) {
+        guard info.connected else { return }
+        func service(_ family: String) -> String? {
+            state.first {
+                $0.key.hasPrefix("State:/Network/Service/") && $0.key.hasSuffix("/" + family) &&
+                $0.value["InterfaceName"] as? String == device
+            }.map { String($0.key.dropLast(family.count)) }
+        }
+        guard let base = service("IPv4") ?? (extended ? service("IPv6") : nil) else { return }
+        if let ip = state[base + "IPv4"], ip["InterfaceName"] as? String == device {
+            info.address = (ip["Addresses"] as? [String])?.first
+            info.subnet = (ip["SubnetMasks"] as? [String])?.first
+            info.router = ip["Router"] as? String
+        }
+        let setup = "Setup:" + base.dropFirst(6)
+        let custom = state[setup + "DNS"]?["ServerAddresses"] as? [String]
+        let dynamic = state[base + "DNS"]?["ServerAddresses"] as? [String]
+        let manual = extended && custom?.isEmpty == false
+        info.dns = (manual ? custom : dynamic).map { Array($0.prefix(8)) }
+        guard extended else { return }
+        if info.dns != nil { info.dnsManual = manual }
+        if let ip = state[base + "IPv6"], ip["InterfaceName"] as? String == device {
+            info.ipv6 = (ip["Addresses"] as? [String]).map { Array($0.prefix(12)) }
+            info.ipv6Router = ip["Router"] as? String
+        }
+        switch state[setup + "IPv4"]?["ConfigMethod"] as? String {
+        case "DHCP": info.ipv4Mode = "Automatic"
+        case "Manual": info.ipv4Mode = "Manual"
+        case "INFORM": info.ipv4Mode = "DHCP with manual address"
+        default: break
+        }
+        if let proxies = state[setup + "Proxies"] ?? state[base + "Proxies"] {
+            func enabled(_ key: String) -> Bool { (proxies[key] as? NSNumber)?.boolValue == true }
+            if enabled("ProxyAutoConfigEnable") || enabled("ProxyAutoDiscoveryEnable") {
+                info.proxyMode = "Automatic"
+            } else {
+                info.proxyMode = enabled("HTTPEnable") || enabled("HTTPSEnable") ? "Manual" : "Off"
+            }
+        }
+    }
+
+    // Use the address currently in use on this network, never the permanent
+    // hardware identifier when the Mac is using a private Wi-Fi address.
+    static func linkAddress(_ device: String) -> String? {
+        var first: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&first) == 0, let first else { return nil }
+        defer { freeifaddrs(first) }
+        for entry in sequence(first: first, next: { $0.pointee.ifa_next }) {
+            guard let address = entry.pointee.ifa_addr, address.pointee.sa_family == AF_LINK,
+                  String(cString: entry.pointee.ifa_name) == device else { continue }
+            return address.withMemoryRebound(to: sockaddr_dl.self, capacity: 1) { link in
+                guard let offset = MemoryLayout<sockaddr_dl>.offset(of: \.sdl_data) else { return nil }
+                let start = offset + Int(link.pointee.sdl_nlen)
+                guard link.pointee.sdl_alen == 6, start + 6 <= Int(link.pointee.sdl_len) else { return nil }
+                let bytes = UnsafeRawBufferPointer(start: link, count: Int(link.pointee.sdl_len))
+                return bytes[start..<(start + 6)].map { String(format: "%02X", $0) }.joined(separator: ":")
+            }
+        }
+        return nil
+    }
+
+    private static func constrainedWiFi(_ device: String) -> Bool? {
+        let monitor = NWPathMonitor(requiredInterfaceType: .wifi)
+        let ready = DispatchSemaphore(value: 0)
+        monitor.pathUpdateHandler = { _ in ready.signal() }
+        monitor.start(queue: .global(qos: .utility))
+        defer { monitor.cancel() }
+        guard ready.wait(timeout: .now() + .milliseconds(350)) == .success else { return nil }
+        let path = monitor.currentPath
+        guard path.status == .satisfied, path.availableInterfaces.contains(where: { $0.name == device }) else { return nil }
+        return path.isConstrained
     }
 
     enum JoinMode: Equatable {
@@ -322,25 +391,17 @@ enum MacHardware {
         }
     }
 
-    private static func useSavedNetwork(interface: String, ssid: String) throws -> Bool {
+    private static func useSavedNetwork(interface: String, ssid: String) throws {
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/usr/sbin/networksetup")
         task.arguments = ["-setairportnetwork", interface, ssid]
         task.standardInput = FileHandle.nullDevice
         task.standardOutput = FileHandle.nullDevice
         task.standardError = FileHandle.nullDevice
-        let done = DispatchSemaphore(value: 0)
-        task.terminationHandler = { _ in done.signal() }
         try task.run()
-        guard done.wait(timeout: .now() + 9) == .success else {
-            if task.isRunning { task.terminate() }
-            return false
-        }
-        // Some failures exit with status zero. The caller checks the actual association.
-        return true
     }
 
-    static func join(_ ssid: String, mode: JoinMode, allowed: () -> Bool) throws -> MacResult {
+    static func join(_ ssid: String, mode: JoinMode, useMenu: Bool, allowed: () -> Bool) throws -> MacResult {
         guard let card = CWWiFiClient.shared().interface(), card.powerOn() else { return unavailable }
         let target = Data(ssid.utf8)
         let candidates = try card.scanForNetworks(withName: ssid).filter { $0.ssidData == target }
@@ -368,22 +429,18 @@ enum MacHardware {
         switch plan {
         case .system:
             guard let interface = card.interfaceName else { return noInterface }
-            guard try useSavedNetwork(interface: interface, ssid: ssid) else {
-                return MacResult(.unknown, "Could not confirm the connected network.", snapshot: read())
-            }
+            if useMenu, let result = WiFiMenu.submitKnown(ssid, allowed: allowed) { return result }
+            guard allowed() else { return .unauthorized }
+            try useSavedNetwork(interface: interface, ssid: ssid)
         case .ask: return enterprise ? manual : .passwordRequired
         case .password(let password):
             guard !enterprise else { return manual }
-            do { try card.associate(to: network, password: password) }
-            catch { return MacResult(.failed, "Could not join. Check the password and try again.") }
+            try card.associate(to: network, password: password)
         case .open: try card.associate(to: network, password: nil)
         case .mismatch, .unavailable: return mismatch
         }
-        for _ in 0..<12 {
-            if connected() { return MacResult(snapshot: read()) }
-            Thread.sleep(forTimeInterval: 0.2)
-        }
-        if plan == .system && enterprise { return manual }
-        return MacResult(.unknown, "Could not confirm the connected network.", snapshot: read())
+        // The system owns the transition. Report submission, and let the
+        // regular status stream reflect whichever network actually connects.
+        return MacResult(.sent)
     }
 }

@@ -49,7 +49,13 @@ device-specific grants. Both run with the Mac user's privileges.
 | Secure control | `64B1C682-BC10-48CF-93F5-8242F02396DD` | Client write with response; server notify |
 | Secure input | `3F728627-E19A-4DF6-84CB-81E06DA0C7E9` | Client write with/without response |
 | System controls v1 | `CD8B3751-BD8A-4019-A62A-436D5CCED4F2` | Static read-only marker, byte 1 |
+| Instant Hotspot | `2C81D751-1243-40BE-80A8-B1D9B9E5953F` | Static read-only marker, byte 1 |
 | Profile-aware Wi-Fi scan | `9586D9DC-F22F-49C0-A653-231F66B2474B` | Static read-only marker, byte 1 |
+| Slider previews | `83BD97CA-2765-4C9E-A90A-527C897CC09D` | Static read-only marker, byte 1 |
+| Dismiss Siri | `14300437-53EA-4F97-960E-58C159586CCC` | Static read-only marker, byte 1 |
+| Type to Siri | `6F139BC2-387E-4986-A7AB-4A965A56A3F1` | Static read-only marker, byte 1 |
+| Interactive controls | `48555FB0-0C1E-412F-A2DA-50C80D8771D4` | Static read-only marker, byte 1 |
+| Extended details | `065DA5B2-6A9B-4358-8D97-28BB06D0AF50` | Static read-only marker, byte 1 |
 | Wi-Fi details | `60CFD98E-F10D-4ECF-895F-F45C9F70556B` | Static read-only marker, byte 1 |
 | Native network controls and action paging | `26C518B7-E13C-430B-BBF7-BDC2A5D698B8` | Static read-only marker, byte 1 |
 
@@ -218,6 +224,23 @@ strings occupy the remaining bytes as nonempty valid UTF-8, without a length fie
 | 11 spotlightWatch | isOn1 (0 or 1) | 2 | clientControl |
 | 12 spotlightQuery | UTF-8 (0..256 bytes) | 1..257 | clientInput |
 | 13 textEdit | deleteCount2 (UInt16 BE, 0..4096) + UTF-8 insert (0..4096 bytes), not both empty | 3..4099 | clientInput |
+| 18 levelPreview | channel1 (0 volume, 1 brightness) + percent1 (0..100) | 3 | clientInput |
+| 19 dismissSiri | empty | 1 | clientControl |
+
+Tag 19 requires both Siri markers. Only an approved phone may send it, including
+during its outstanding Siri request. No receipt. Invalidate that peer's live
+Siri session, stop observing its answer and dismiss only the matching Siri
+window launched by that session. Do the same on disconnect. Do not replay.
+
+Tag 18 requires the slider preview and system control markers. Only an approved
+foreground phone with a registered system profile may send it. This encrypted
+input is replaceable until sealed and uses writes without response. Its value
+is an absolute percentage. The first change is sent immediately and subsequent
+samples are coalesced in 16 ms windows. The Mac discards pending samples older
+than 100 ms. No preview receipt or retry. Releasing a slider clears its pending
+samples and sends a regular tag 15 volume or brightness request, using
+the existing tag 16 receipt. Older peers get that request alone. Reject invalid
+channels, percentages, lengths and lane violations.
 
 Commands are up=0, down=1, left=2, right=3, mid/Space=4, backspace=5, enter=6,
 spotlight=7. Mac keycodes are respectively 126, 125, 123, 124, 49, 51, 36; spotlight
@@ -238,7 +261,7 @@ Ctrl+←, Ctrl+↑, Ctrl+↓. While a peer holds a button down, its moves are po
 drag events; disconnect, revoke, or drop releases held buttons like held keys. Pointer
 deltas are signed little-endian, unlike record/frame/text IDs. Unknown tags,
 invalid lengths, invalid UTF-8, and invalid command/button/boolean values fail.
-Only key, pointer, text, textEdit, and spotlightQuery messages are accepted by the approved input decoder. Tag 12 is the one string that may be empty (it clears the Mac's Spotlight field) and has no length prefix; the decoder rejects over 256 bytes and invalid UTF-8, and tag 12 on the control lane fails with `wrongPhase`.
+Only key, pointer, text, textEdit, levelPreview and spotlightQuery messages are accepted by the approved input decoder. Tag 12 is the one string that may be empty (it clears the Mac's Spotlight field) and has no length prefix; the decoder rejects over 256 bytes and invalid UTF-8, and tag 12 on the control lane fails with `wrongPhase`.
 
 Spotlight results mirror (tags 10 and 11). The phone sends `spotlightWatch(1)` when
 its Spotlight overlay opens and `spotlightWatch(0)` when it closes; only an approved
@@ -338,7 +361,11 @@ Disconnection always discards this state and requires a new handshake.
 | Capability | phone | automation | watch |
 | --- | --- | --- | --- |
 | Input and Spotlight | Yes | No | No |
-| Network details | Yes | No | No |
+| Discover and select Instant Hotspots | Yes | No | No |
+| Open Siri or ask a question on the unlocked Mac | Yes | No | No |
+| Slider preview (tag 18) | Yes | No | No |
+| Brightness, display controls, and explicitly granted manual unlock | Yes | No | No |
+| Network details and shortcut artwork | Yes | No | No |
 | Full scan, join arbitrary SSID, supply custom input | Yes | Yes | No |
 | Status, lock, volume, Wi-Fi power, list/join nearby known networks, list/run shortcuts and granted scripts | Yes | Yes | Yes |
 
@@ -356,12 +383,83 @@ confers no authority. The original `scan` response omits this field, and a
 client without the additional marker uses the original scan to preserve
 canonical encoding compatibility. Both forms are unavailable to watches.
 
+Only a foreground phone with the Instant Hotspot marker may send tag 15
+`scanWiFi` or `joinHotspot(name:)`. The former adds an optional `hotspots`
+array of up to eight device names to a profile-aware scan result. Without
+the marker, use the existing profile-aware or plain scan and omit hotspots.
+Require a nonblank name of 1–128 UTF-8 bytes without control characters.
+The Mac rediscovers a unique matching device before requesting activation.
+Compare the returned name byte-for-byte, require a protected network, and
+keep temporary credentials on the Mac. Do not fall back to ordinary join.
+
 Only a foreground phone that discovers the Wi-Fi details marker may issue
 a networkDetails(ssid:) request. Tag 16 may include networkDetails only for
 that request. Match raw SSID bytes, report radio fields for a visible network,
 and include IPv4 and DNS fields only for the currently associated Wi-Fi
 interface. Never include credentials, other interfaces or this data in
 snapshots. All previous requests and replies retain their encoding.
+
+The Type to Siri marker enables two foreground phone requests on tag 15.
+Without it, report an update requirement locally. No fallback or replay.
+`openSiri` has no arguments and returns no panel content. `askSiri(text:)`
+takes one nonblank line of 1–1024 UTF-8 bytes without control characters.
+Require an unlocked Mac, Accessibility and the system Siri text field. Confirm
+once, then return new visible Siri card text in the existing result's `output`
+field, marking `truncated` when necessary to fit 3000 JSON bytes. If Siri
+accepts the submission and its panel disappears without a readable response,
+return `sent`. This does not confirm execution. An unreadable response from
+a panel that remains open has unknown outcome. No widget or history storage.
+
+The interactive controls marker adds four phone-only tag 15 requests. All
+existing encoding, authorization, size and replay checks still apply. Older
+peers get no new fields. No new data is added to snapshots or widget storage.
+
+- `displayControls` returns screen state, optional 0–100 brightness and
+  `canUnlock` for that peer. Without the marker use the previous status
+  request. There is no fallback for brightness changes or unlocking.
+- `brightness(percent:)` accepts an integer from 0 to 100 and returns the
+  measured level when available.
+- `unlock` takes no arguments. Require a separate local grant for the
+  authenticated trusted peer UUID. The stock phone app requests local user
+  authentication each time. This UI check is not a remote attestation.
+  The Mac keeps the login credential locally, checks the locked console
+  session and the loginwindow secure field, restricts delivery to that
+  process and confirms the result by reading the session state. No global
+  typing fallback or automatic resubmission of credentials. A screen saver
+  can receive Escape before focus validation. Each input batch targets only
+  the verified process. Allow one attempt per ten seconds.
+  Within the same authenticated foreground gesture, the phone can defer
+  once after an explicit cooldown, local busy result, or a wake or initial
+  focus failure before any credential input. Recheck the session, current lock
+  and grant before continuing. Never replay an unknown result, changed secure field, or submitted credential.
+  Forgetting the authorized phone or clearing trust also revokes the grant.
+- `artworkChanges(ids:known:)` takes one to four unique shortcut IDs and
+  equally many ordered fingerprints. Use empty data on a cache miss, otherwise
+  the first 12 bytes of SHA-256 over three RGB bytes followed by the packed
+  mask. Only changed entries are returned. Missing authorization or an
+  unavailable image must not erase a cached glyph. Prune when the complete
+  catalog confirms a removal. Cache entries belong to the approved Mac.
+
+The extended details marker enables three additional tag 15 requests. They
+use the same tag 16 replies, encrypted lanes, approval checks and size limits.
+Do not include any of these additions in tag 17 or legacy responses.
+
+- All approved system scopes may request `deviceStatus`. Return the normal
+  snapshot with a separate `screen` object. Optional booleans `locked` and
+  `displayOn` reflect session lock and any awake display independently.
+  Without this marker request `status` and leave these values unknown.
+- Only foreground phones may request `networkConfiguration(ssid:)`. Apply
+  the same SSID and association checks as `networkDetails`. Include available
+  Wi-Fi type, current link address, constrained path, IP configuration, IPv6,
+  DNS mode and HTTP proxy mode only for that interface. Omit credentials,
+  proxy URLs and other services. Fall back to the Wi-Fi details marker on
+  previous Macs.
+- Only foreground phones may request `shortcutArtwork(ids:)` with 1–4 unique
+  UUIDs. Match the Mac shortcut catalog, skipping scripts and missing IDs.
+  Each artwork item has a UUID, 24-bit RGB integer and 400-byte base64-encoded
+  mask (40 × 40, four 2-bit opacity samples per byte, most significant first).
+  No shortcut execution or new script grant is involved. Without the marker
+  the phone keeps local artwork.
 
 Require the native controls marker before sending these additional actions.
 The encrypted lane and request IDs are unchanged.
@@ -371,9 +469,12 @@ The encrypted lane and request IDs are unchanged.
 - `joinAutomatic(ssid:)` detects the security type on the Mac. Reject open
   namesakes of protected profiles. Avoid SSID-only association when both open
   and secured candidates are present. For protected networks, ask macOS to
-  join using its saved credentials. Verify association before returning success.
+  join using its saved credentials. Return `sent` for a submitted join.
+  An already verified current association can return `completed`.
   Unknown protected networks can request interactive password entry. A failed
   saved association must not be interpreted as a missing credential.
+  Do not replay the requested join or initiate recovery. The status stream
+  reports the actual association independently of submission.
 - `actions` returns a UUID-ordered page. If `truncated` is true, request
   `actionPage(after:)` using the last UUID. Resolve scripts for this owner on
   every page. Recheck membership in the local Shortcuts library before launch.
@@ -396,7 +497,10 @@ strictly per session. One request may execute per peer. Reject an unmatched
 result or repeated ID. Recheck session, revocation and a 10-second dispatch
 deadline before starting queued work. Revocation cannot undo work already
 started. The client waits up to 12 seconds to connect and 20 seconds after
-queueing. Local processes have a 12-second timeout. Never replay on reconnect.
+queueing. With the dismissal marker the client allows 45 seconds for askSiri,
+including the unchanged 10-second start limit and up to 30 seconds observing
+a response. Authorization and cancellation remain live while waiting.
+Local processes have a 12-second timeout. Never replay on reconnect.
 Results carry `completed`, `sent`, `denied`, `failed` or `unknown`. Lock only
 acknowledges event posting. Losing a pending receipt leaves the outcome unknown.
 

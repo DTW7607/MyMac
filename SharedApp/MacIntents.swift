@@ -11,11 +11,11 @@ private func runOnMac(_ action: MacAction) async -> MacResult {
 struct ReadMacStatus: AppIntent {
     static let title: LocalizedStringResource = "Get Mac Status"
     static let description = IntentDescription(
-        "Gets your Mac’s Wi-Fi connection, volume and battery level.",
+        "Gets your Mac’s screen lock, display, Wi-Fi, volume and battery status.",
         categoryName: "Mac", searchKeywords: ["Battery", "Volume", "Wi-Fi"], resultValueName: "Mac Status")
 
     func perform() async throws -> some IntentResult & ReturnsValue<MacStatusValue> & ProvidesDialog {
-        let result = await runOnMac(.status)
+        let result = await runOnMac(.deviceStatus)
         guard let state = result.snapshot else {
             return .result(value: MacStatusValue(result), dialog: "\(result.summary)")
         }

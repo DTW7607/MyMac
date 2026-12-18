@@ -29,9 +29,8 @@ struct SnapshotCache: Codable, Sendable {
     }
     var powerIcon: String {
         switch state.power {
-        case .charging: "battery.100percent.bolt"
-        case .desktop, .pluggedIn: "powerplug"
-        case .full: "battery.100percent"
+        case .charging, .pluggedIn, .full: "battery.100percent.bolt"
+        case .desktop: "powerplug"
         case .unknown: "questionmark.circle"
         case .battery: "battery.\(min(4, max(0, (state.battery ?? 0) / 25)) * 25)percent"
         }

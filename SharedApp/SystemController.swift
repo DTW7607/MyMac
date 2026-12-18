@@ -34,6 +34,10 @@ final class SystemController {
 
     @ObservationIgnored var statusChanged: ((RemoteClient.Status) -> Void)?
     private(set) var session = UUID()
+    private(set) var recovery = ConnectionRecovery()
+    var reconnecting: Bool { !connected && recovery.mac != nil }
+    private var authenticatedMac: UUID?
+    var approvedMac: UUID? { connected && foreground ? authenticatedMac : nil }
     private var foreground = false
     private var started = false
     private var transitioning = false
@@ -43,9 +47,11 @@ final class SystemController {
         client.onStatus = { [weak self] value in
             MainActor.assumeIsolated {
                 guard let self else { return }
+                self.recovery.update(status: value, previousMac: self.approvedMac, brightness: self.brightness)
                 self.transitioning = false
                 self.status = value
                 if !self.connected {
+                    self.authenticatedMac = nil
                     self.session = UUID()
                     self.volumeUpdates = VolumeUpdates()
                     self.volumeError = nil
@@ -64,7 +70,12 @@ final class SystemController {
             }
         }
         client.onPairingCode = { [weak self] code in self?.code = code }
-        client.onApprovedMac = { [weak self] id in self?.artworkCache.select(id) }
+        client.onApprovedMac = { [weak self] id in
+            guard let self else { return }
+            if self.recovery.mac != id { self.recovery = ConnectionRecovery() }
+            self.authenticatedMac = id
+            self.artworkCache.select(id)
+        }
         client.onSnapshot = { [weak self] state in self?.update(state) }
     }
 
@@ -79,6 +90,8 @@ final class SystemController {
             cache = SnapshotCache.received(name: name, state: state)
         } else {
             cache = nil
+            authenticatedMac = nil
+            recovery = ConnectionRecovery()
             artworkCache.forget()
             #if os(iOS)
             preparedMac = nil
@@ -97,6 +110,7 @@ final class SystemController {
 
     func active(_ enabled: Bool) {
         if !enabled {
+            recovery = ConnectionRecovery()
             client.dismissSiri()
             session = UUID()
             screen = nil
@@ -113,6 +127,7 @@ final class SystemController {
     }
 
     func reconnect() {
+        recovery = ConnectionRecovery()
         session = UUID()
         volumeUpdates = VolumeUpdates()
         resetBrightness()
@@ -125,14 +140,15 @@ final class SystemController {
 
     /// Foreground interactions can wait for a short read (such as a scan).
     /// Never move an unsent command across a session or foreground transition.
-    func requestFromUI(_ action: MacAction) async -> MacResult {
+    func requestFromUI(_ action: MacAction, beforeSending: () -> Bool = { true }) async -> MacResult {
         let original = session
         let deadline = ContinuousClock.now + .seconds(action == .lock || action == .unlock ? 2 : 12)
         while busy && session == original && connected && foreground && pendingMode != false && !Task.isCancelled {
             guard ContinuousClock.now < deadline else { return MacResult(.failed, "Another action is running.") }
             try? await Task.sleep(for: .milliseconds(60))
         }
-        guard session == original, connected, foreground, pendingMode != false, !Task.isCancelled else {
+        guard session == original, connected, foreground, pendingMode != false, !Task.isCancelled,
+              beforeSending() else {
             return MacResult(.failed, "Cancelled before sending.")
         }
         return await request(action)
@@ -376,6 +392,7 @@ final class SystemController {
         let original = session
         let result = await requestFromUI(.displayControls)
         guard connected, original == session, !Task.isCancelled else { return }
+        recovery = ConnectionRecovery()
         screen = result.screen
         canUnlock = result.canUnlock == true
         if brightnessUpdates.target == nil {

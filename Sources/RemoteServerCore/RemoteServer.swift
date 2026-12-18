@@ -608,8 +608,11 @@ public final class RemoteServer: NSObject, @unchecked Sendable {
     }
 
     private func drop(_ peer: Peer) {
+        let now = ProcessInfo.processInfo.systemUptime
+        log.info("drop phone=\(RemoteLog.id(peer.central.identifier)) approved=\(peer.approved) closing=\(peer.closing) "
+            + "durationMs=\(Int((now - peer.created) * 1000)) lastWriteMs=\(Int((now - peer.lastActive) * 1000)) "
+            + "executing=\(peer.executing) siri=\(peer.siriSession != nil) queuedNotifications=\(peer.notifications.count)")
         endSiri(peer)
-        log.info("drop phone=\(RemoteLog.id(peer.central.identifier)) approved=\(peer.approved) closing=\(peer.closing) queuedNotifications=\(peer.notifications.count)")
         releaseHeld(peer)
         peers.removeValue(forKey: peer.central.identifier)
         peer.session = nil

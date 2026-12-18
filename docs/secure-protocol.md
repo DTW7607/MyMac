@@ -644,7 +644,17 @@ unsubscribe, server stop, or Bluetooth state loss.
 Client failures clear session, assemblies, queued events, pending motion, and text
 receipt state, cancel the connection, and remain failed until explicit recovery.
 Ordinary disconnect while running reconnects to the same peripheral and performs
-a fresh handshake; no session is resumed. A saved peripheral can be retrieved
+a fresh handshake; no session is resumed. On iOS, if Core Bluetooth reports
+that it has started reconnecting, the client waits for that attempt instead of
+issuing another connect. Either path discards the previous session immediately
+and uses the same five-second connection deadline. If Core Bluetooth invalidates
+the MyMac GATT service on a ready iPhone connection, discard the session and
+pending work even if the physical link stays up. Require the saved transport
+to match, scan for a fresh advertisement, then reconnect and authenticate.
+Invalidation of unrelated services does not trigger recovery. Only local presentation
+state such as an unsent Siri draft can survive a transient link loss. A new
+explicit submission requires the same approved Mac. No pending request is replayed.
+A saved peripheral can be retrieved
 without scanning. A five-second connect timeout switches to a service scan
 restricted to the saved peripheral when one exists. Setup timers start after
 didConnect. Radio/authorization changes clear volatile

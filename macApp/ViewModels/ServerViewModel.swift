@@ -11,10 +11,12 @@ final class ServerViewModel {
     private(set) var devices: [PairedDevice] = []
     let permissions = PermissionCenter()
     @ObservationIgnored private var settingsWindow: NSWindow?
-    var addingAction = false
+    var settingsTab: ControlSettings.Tab = .general
     var canAuthorize: Bool { approvedDevices.contains { $0.scope != nil } }
 
-    func openSettings(authorize: Bool = false) {
+    func openSettings(_ tab: ControlSettings.Tab? = nil) {
+        if let tab, settingsWindow?.attachedSheet == nil { settingsTab = tab }
+        permissions.refresh()
         if settingsWindow == nil {
             let window = NSWindow(contentViewController: NSHostingController(rootView: ControlSettings(model: self)))
             window.title = String(localized: "MyMac Settings")
@@ -29,12 +31,8 @@ final class ServerViewModel {
         if window.isMiniaturized { window.deminiaturize(nil) }
         window.makeKeyAndOrderFront(nil)
         window.orderFrontRegardless()
-        if authorize && canAuthorize && window.attachedSheet == nil {
-            addingAction = true
-        }
     }
 
-    var isAccessibilityTrusted: Bool { permissions.accessibility }
     private(set) var isResettingTrust = false
     private(set) var trustResetError: String?
 
@@ -70,7 +68,7 @@ final class ServerViewModel {
     var statusText: String {
         switch status {
         case .stopped: String(localized: "Off")
-        case .advertising: String(localized: "Ready")
+        case .advertising: clientText
         case .poweredOff: String(localized: "Bluetooth is off")
         case .unauthorized: String(localized: "Bluetooth access denied")
         case .unsupported: String(localized: "Bluetooth LE not supported")
@@ -86,8 +84,10 @@ final class ServerViewModel {
         devices.filter { $0.isApproved && $0.isConnected }.count
     }
 
-    var clientText: String {
+    private var clientText: String {
         switch connectedCount {
+        case 0 where devices.isEmpty && trustResetError == nil:
+            String(localized: "Open MyMac on your iPhone or Apple Watch to pair.")
         case 0: String(localized: "No devices connected")
         case 1: String(localized: "1 device connected")
         default: String(localized: "\(connectedCount) devices connected")
@@ -95,7 +95,9 @@ final class ServerViewModel {
     }
 
     var icon: Image {
-        if !isAccessibilityTrusted || trustResetError != nil { return Image(systemName: "exclamationmark.triangle.fill") }
+        if trustResetError != nil || status == .unauthorized || (status == .advertising && !permissions.accessibility) {
+            return Image(systemName: "exclamationmark.triangle.fill")
+        }
         if case .failed = status { return Image(systemName: "exclamationmark.triangle.fill") }
         return Image(connectedCount > 0 ? "RemoteIconFill" : "RemoteIcon")
     }
@@ -125,9 +127,9 @@ final class ServerViewModel {
 
         observeSystemEvents()
 
-        if !permissions.ready && !UserDefaults.standard.bool(forKey: "permissionGuideShown") {
+        if enabled && !permissions.controlReady && !UserDefaults.standard.bool(forKey: "permissionGuideShown") {
             DispatchQueue.main.async { [weak self] in
-                self?.permissions.show()
+                self?.openSettings(.permissions)
                 UserDefaults.standard.set(true, forKey: "permissionGuideShown")
             }
         }

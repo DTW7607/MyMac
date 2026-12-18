@@ -307,6 +307,23 @@
         }
       }
     },
+    "Add Script…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Script…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加脚本…"
+          }
+        }
+      }
+    },
     "All Shortcuts": {
       "extractionState": "manual",
       "localizations": {
@@ -409,23 +426,6 @@
         }
       }
     },
-    "Allow Location Services for network names, scanning and joining Wi-Fi. Turn on Location Services for this Mac and this app.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Allow Location Services for network names, scanning and joining Wi-Fi. Turn on Location Services for this Mac and this app."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "允许定位服务以读取、扫描和加入无线局域网。请为这台 Mac 和本应用开启定位服务。"
-          }
-        }
-      }
-    },
     "Allow Microphone and Speech Recognition in Settings.": {
       "extractionState": "manual",
       "localizations": {
@@ -443,6 +443,40 @@
         }
       }
     },
+    "Allow Remote Control": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow Remote Control"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许远程控制"
+          }
+        }
+      }
+    },
+    "Allow Script to Run": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow Script to Run"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许运行脚本"
+          }
+        }
+      }
+    },
     "Allow Shortcuts Events to show original shortcut icons and colors. For scripts, open the target app, select it below and request access.": {
       "extractionState": "manual",
       "localizations": {
@@ -456,6 +490,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "允许访问“快捷指令事件”可显示原指令的图标和颜色。使用脚本时，请打开目标应用，在下方选择并请求访问。"
+          }
+        }
+      }
+    },
+    "Allow location access to see network names and join Wi-Fi networks.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow location access to see network names and join Wi-Fi networks."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许访问位置后，即可查看附近的无线局域网并加入网络。"
           }
         }
       }
@@ -613,40 +664,6 @@
         }
       }
     },
-    "Authorize": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Authorize"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "授权"
-          }
-        }
-      }
-    },
-    "Authorize Script…": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Authorize Script…"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "授权脚本…"
-          }
-        }
-      }
-    },
     "Authorized iPhone": {
       "extractionState": "manual",
       "localizations": {
@@ -660,23 +677,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已授权的 iPhone"
-          }
-        }
-      }
-    },
-    "Authorized scripts": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Authorized scripts"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已授权的脚本"
           }
         }
       }
@@ -1429,19 +1429,36 @@
         }
       }
     },
-    "Connect a nearby iPhone or Apple Watch. Turn Bluetooth on and enable MyMac under Bluetooth.": {
+    "Connect a nearby iPhone or Apple Watch.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connect a nearby iPhone or Apple Watch. Turn Bluetooth on and enable MyMac under Bluetooth."
+            "value": "Connect a nearby iPhone or Apple Watch."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "用于连接附近的 iPhone 或 Apple Watch。打开蓝牙，并在“蓝牙”权限列表中启用 MyMac。"
+            "value": "连接附近的 iPhone 或 Apple Watch。"
+          }
+        }
+      }
+    },
+    "Connect and Control": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect and Control"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接与控制"
           }
         }
       }
@@ -2228,23 +2245,6 @@
         }
       }
     },
-    "Each script is available only to the device you choose.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Each script is available only to the device you choose."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "每个脚本仅限你选择的设备使用。"
-          }
-        }
-      }
-    },
     "Edit": {
       "extractionState": "manual",
       "localizations": {
@@ -2258,6 +2258,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "编辑"
+          }
+        }
+      }
+    },
+    "Enable MyMac under Accessibility. Use + to add it if missing.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable MyMac under Accessibility. Use + to add it if missing."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在“辅助功能”中开启 MyMac。如果列表中没有，请点“+”添加。"
           }
         }
       }
@@ -2343,23 +2360,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "请先在 Mac 的 MyMac 设置中打开“远程解锁”，并授权这台 iPhone。"
-          }
-        }
-      }
-    },
-    "Enabled": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enabled"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "启用"
           }
         }
       }
@@ -2615,6 +2615,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "频段"
+          }
+        }
+      }
+    },
+    "General": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "General"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通用"
           }
         }
       }
@@ -3061,6 +3078,23 @@
         }
       }
     },
+    "Your Mac’s last reported Wi-Fi, screen lock and battery status.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Mac’s last reported Wi-Fi, screen lock and battery status."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看 Mac 最近一次同步的无线网络、锁屏状态和电量。"
+          }
+        }
+      }
+    },
     "Last updated": {
       "extractionState": "manual",
       "localizations": {
@@ -3163,6 +3197,23 @@
         }
       }
     },
+    "Let a paired device run a script on this Mac. Only the device you choose can run it remotely.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Let a paired device run a script on this Mac. Only the device you choose can run it remotely."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你可以让 iPhone 或 Apple Watch 运行这台 Mac 上的脚本。每个脚本只允许指定的设备远程运行。"
+          }
+        }
+      }
+    },
     "Light": {
       "extractionState": "manual",
       "localizations": {
@@ -3176,6 +3227,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "浅色"
+          }
+        }
+      }
+    },
+    "Local Scripts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local Scripts"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地脚本"
           }
         }
       }
@@ -4370,23 +4438,6 @@
         }
       }
     },
-    "Open MyMac Settings…": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open MyMac Settings…"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "打开 MyMac 设置…"
-          }
-        }
-      }
-    },
     "Open MyMac on your iPhone or Apple Watch to pair.": {
       "extractionState": "manual",
       "localizations": {
@@ -4399,7 +4450,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在 iPhone 或 Apple Watch 上打开 MyMac进行配对。"
+            "value": "在 iPhone 或 Apple Watch 上打开 MyMac 进行配对。"
           }
         }
       }
@@ -4519,6 +4570,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "操作超时，请检查 Mac。"
+          }
+        }
+      }
+    },
+    "Optional Features": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optional Features"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可选功能"
           }
         }
       }
@@ -4676,6 +4744,23 @@
         }
       }
     },
+    "Pair an iPhone or Apple Watch before adding a script.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pair an iPhone or Apple Watch before adding a script."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先配对 iPhone 或 Apple Watch，再添加脚本。"
+          }
+        }
+      }
+    },
     "Pair with Mac": {
       "extractionState": "manual",
       "localizations": {
@@ -4808,23 +4893,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "权限"
-          }
-        }
-      }
-    },
-    "Permissions…": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Permissions…"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "权限…"
           }
         }
       }
@@ -4982,23 +5050,6 @@
         }
       }
     },
-    "Ready": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ready"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已就绪"
-          }
-        }
-      }
-    },
     "Reconnect": {
       "extractionState": "manual",
       "localizations": {
@@ -5101,40 +5152,6 @@
         }
       }
     },
-    "Remove %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remove %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "移除 %@"
-          }
-        }
-      }
-    },
-    "Remove %@ (connected)": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remove %@ (connected)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "移除 %@（已连接）"
-          }
-        }
-      }
-    },
     "Remove this phone on the Mac before pairing again. Saved automations will lose access.": {
       "extractionState": "manual",
       "localizations": {
@@ -5182,23 +5199,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "请求授权"
-          }
-        }
-      }
-    },
-    "Required for Lock Screen, keyboard, trackpad, media keys, the system volume indicator and Spotlight. Enable this app under Accessibility. Use + to add it if missing.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Required for Lock Screen, keyboard, trackpad, media keys, the system volume indicator and Spotlight. Enable this app under Accessibility. Use + to add it if missing."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "锁屏、键盘、触控板、媒体键、系统音量条和聚焦搜索需要辅助功能权限。请在“辅助功能”中启用此应用。如果列表中没有，请点“+”添加。"
           }
         }
       }
@@ -5301,40 +5301,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "获取 Mac 的指定详细信息。"
-          }
-        }
-      }
-    },
-    "Review Mac permissions": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Review Mac permissions"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "检查 Mac 权限"
-          }
-        }
-      }
-    },
-    "Review…": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Review…"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "查看…"
           }
         }
       }
@@ -6002,6 +5968,40 @@
         }
       }
     },
+    "Set Up Bluetooth Access…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set Up Bluetooth Access…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置蓝牙访问权限…"
+          }
+        }
+      }
+    },
+    "Set Up Keyboard and Trackpad…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set Up Keyboard and Trackpad…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置键盘和触控板控制…"
+          }
+        }
+      }
+    },
     "Set up Remote Unlock again in MyMac on your Mac.": {
       "extractionState": "manual",
       "localizations": {
@@ -6134,6 +6134,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "快捷指令"
+          }
+        }
+      }
+    },
+    "Shortcuts & Scripts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shortcuts & Scripts"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "快捷指令与脚本"
           }
         }
       }
@@ -6427,6 +6444,23 @@
         }
       }
     },
+    "System Settings…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "System Settings…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系统设置…"
+          }
+        }
+      }
+    },
     "System Version": {
       "extractionState": "manual",
       "localizations": {
@@ -6712,6 +6746,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "传输速率"
+          }
+        }
+      }
+    },
+    "Troubleshooting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Troubleshooting"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "授权遇到问题？"
           }
         }
       }
@@ -7069,6 +7120,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "请更新两台设备上的 MyMac 以建立安全连接。"
+          }
+        }
+      }
+    },
+    "Use the keyboard, trackpad, media keys, screen lock and Spotlight.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the keyboard, trackpad, media keys, screen lock and Spotlight."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用键盘、触控板、媒体键、锁屏和聚焦搜索。"
           }
         }
       }
@@ -7562,23 +7630,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "是"
-          }
-        }
-      }
-    },
-    "Your Mac’s last reported Wi-Fi, screen lock and battery status.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your Mac’s last reported Wi-Fi, screen lock and battery status."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "查看 Mac 最近一次同步的无线网络、锁屏状态和电量。"
           }
         }
       }

@@ -17,17 +17,19 @@ shortcuts and its authorized scripts while locked after the first unlock followi
   more than 10 points before a hold cancels the press. Hold an arrow, Space,
   brightness or volume for 350 ms to begin holding or repeating it. Open the
   Mac row for connection settings.
-  On Mac, click the menu bar icon and select **Open MyMac Settings…**
-  for permissions, Shortcuts and device-specific scripts. The isolated build uses a laptop
+  On Mac, click the menu bar icon to check the connection, approve a pairing
+  request or turn **Allow Remote Control** on or off. Choose **Settings…**
+  (⌘,) to manage devices and Launch at Login under **General**.
+  The isolated build uses a laptop
   and phone icon. Expand hidden menu bar items or reopen the running app in
   Finder to bring its settings window forward.
 - Switching away from the phone app leaves an approved BLE session subscribed
   to status updates. Input stops. A background shortcut that needs to send a
   command connects with its automation credential. Returning after a link
   loss, process termination or a change of identity requires a fresh handshake.
-- Open **Permissions…** on the Mac. Check the app path if you have multiple
-  builds. Bluetooth connects devices. Accessibility enables locking, keyboard,
-  trackpad, media keys and Spotlight. Choose **Request Access** under
+- Open **Settings… → Permissions** on the Mac. If you have multiple
+  builds, check the app path under **Troubleshooting**. Bluetooth connects devices. Accessibility enables locking, keyboard,
+  trackpad, media keys and Spotlight. For Wi-Fi controls, choose **Request Access** under
   **Wi-Fi & Location** to see network names and scan. If previously denied,
   enable this copy in System Settings → Privacy & Security → Location Services.
 - Automation is optional. For a script that controls another app, launch the
@@ -136,11 +138,12 @@ Mac. At launch the phone checks the catalog once after it connects. Opening
 **Shortcuts** checks for additions and removals about every two seconds.
 Artwork checks run between catalog requests, with a 15-second break after a full sweep. Leaving the page stops polling. It fetches missing icons first,
 then checks cached fingerprints in batches of four, including offscreen items.
-Only changed thumbnails are downloaded. In MyMac Settings on the Mac, select
+Only changed thumbnails are downloaded. In **Settings… → Permissions** on the Mac, select
 **Shortcuts Events** under **Automation** and request access to enable icons.
 The phone keeps cached icons or local symbols without this permission. macOS
 can still require confirmation or access to an app used by a shortcut.
-For local scripts, use **Authorize Script…** from the Mac menu bar and choose
+For local scripts, pair a device first. On the Mac, open
+**Settings… → Shortcuts & Scripts → Add Script…** and choose
 a device and a trusted zsh, Python 3 or AppleScript file. Grant input and
 output only as needed. Supply plain text or
 serialized JSON. Select **Output** to read the returned text directly. For a zsh round-trip test, a script containing just `cat` echoes
@@ -148,21 +151,21 @@ stdin. Input and output each allow 2 KiB including any newline, within the
 3,000-byte encoded message limit. Local execution times out after 12 seconds.
 Review actions carefully. They run as the Mac user, can have side effects
 after a disconnect, and should treat input as untrusted data. Changed script
-bytes require reauthorization. Shortcut IDs follow edits. Remove a device from the Mac's
-**Paired Devices** menu to revoke its access.
+bytes require reauthorization. Shortcut IDs follow edits. To revoke access, open
+**Settings… → General → Paired Devices** and click **Remove** next to the device.
 
 ## Reset Pairing
 
 To remove access for every phone and watch and pair again:
 
-1. On the Mac, open the MyMac menu and select **Forget All Devices…**.
+1. On the Mac, choose **Settings… → General → Forget All Devices…** from the MyMac menu.
 2. Confirm **Forget All Devices**. All saved device approvals are removed.
 3. On the iPhone, tap the Mac name and choose **Reconnect**. Reconnect the watch separately.
 4. On the Mac, compare codes and select **Allow** for each device you want to pair again. Reauthorize its scripts.
 
-The reset works even when **Enabled** is off. It preserves the Mac's identity,
-Enabled setting, Launch at Login preference, and Accessibility permission.
-Turn Enabled back on before reconnecting if it was off. The iPhone normally
+The reset works even when **Allow Remote Control** is off. It preserves the Mac's
+identity, remote control setting, Launch at Login preference and Accessibility permission.
+Turn **Allow Remote Control** back on before reconnecting if it was off. The iPhone normally
 does not need **Forget Mac**, because the Mac's identity has not changed.
 This resets MyMac approvals, not system Bluetooth bonds.
 

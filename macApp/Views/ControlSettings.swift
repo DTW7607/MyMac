@@ -5,27 +5,80 @@ import SwiftUI
 
 struct ControlSettings: View {
     @Bindable var model: ServerViewModel
+    enum Tab { case general, permissions, unlock, shortcuts }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Picker("Settings", selection: $model.settingsTab) {
+                Text("General").tag(Tab.general)
+                Text("Permissions").tag(Tab.permissions)
+                Text("Remote Unlock").tag(Tab.unlock)
+                Text("Shortcuts & Scripts").tag(Tab.shortcuts)
+            }
+            .labelsHidden()
+            .pickerStyle(.segmented)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+
+            switch model.settingsTab {
+            case .general: general
+            case .permissions: PermissionGuide(center: model.permissions)
+            case .unlock: Form { UnlockSettings(model: model) }
+            case .shortcuts: ShortcutSettings(model: model)
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 600, height: 560)
+        .background(Color(nsColor: .windowBackgroundColor))
+    }
+
+    private var general: some View {
+        Form {
+            Section {
+                Toggle("Launch at Login", isOn: $model.launchesAtLogin)
+                    .disabled(!model.canLaunchAtLogin)
+            }
+            Section("Paired Devices") {
+                if model.trustResetError != nil {
+                    Button("Pairing Reset Failed…") { model.showTrustResetError() }
+                } else {
+                    if model.approvedDevices.isEmpty {
+                        Text(model.statusText).foregroundStyle(.secondary)
+                    }
+                    ForEach(model.approvedDevices) { device in
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text(verbatim: "\(device.name) · \(device.shortID)")
+                                Text(device.isConnected ? String(localized: "Connected") : String(localized: "Offline"))
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Button("Remove", role: .destructive) { model.forget(device) }
+                        }
+                    }
+                }
+                Button("Forget All Devices…", role: .destructive) { model.forgetAllDevices() }
+                    .disabled(model.isResettingTrust)
+            }
+        }
+    }
+}
+
+private struct ShortcutSettings: View {
+    let model: ServerViewModel
+    @State private var addingAction = false
     @State private var operations: [LocalOperation] = []
     @State private var message: String?
 
     var body: some View {
         Form {
-            Section {
-                HStack {
-                    Label("Permissions", systemImage: "hand.raised.fill")
-                    Spacer()
-                    if model.permissions.ready { Text("Allowed").foregroundStyle(.secondary) }
-                    else { Text("Review Mac permissions").foregroundStyle(.orange) }
-                    Button("Review…") { model.permissions.show() }
-                }
-            }
-            if let message { Text(localizedMessage(message)).foregroundStyle(.secondary) }
-            UnlockSettings(model: model)
             Section("Mac Shortcuts") {
                 Text("Paired devices can run all current and future shortcuts on this Mac, even when the iPhone is locked.")
                 Link("Open Shortcuts", destination: URL(string: "shortcuts://")!)
             }
-            Section("Authorized scripts") {
+            Section("Local Scripts") {
+                Text("Let a paired device run a script on this Mac. Only the device you choose can run it remotely.")
+                if let message { Text(localizedMessage(message)).foregroundStyle(.red) }
                 ForEach(operations) { action in
                     HStack {
                         VStack(alignment: .leading) {
@@ -45,20 +98,22 @@ struct ControlSettings: View {
                         }
                     }
                 }
-                Button("Authorize Script…") { model.addingAction = true }
-                    .disabled(!model.canAuthorize)
-                Text("Each script is available only to the device you choose.")
-                    .foregroundStyle(.secondary).font(.caption)
+                if model.canAuthorize {
+                    Button("Add Script…") { addingAction = true }
+                } else {
+                    Text("Pair an iPhone or Apple Watch before adding a script.")
+                        .foregroundStyle(.secondary)
+                }
+                if message != nil {
+                    Button("Refresh") { Task { await refresh() } }
+                }
             }
-            Button("Refresh") { Task { await refresh() } }
         }
-        .formStyle(.grouped)
-        .frame(width: 560, height: 560)
         .task { await refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task { await refresh() }
         }
-        .sheet(isPresented: $model.addingAction, onDismiss: { Task { await refresh() } }) {
+        .sheet(isPresented: $addingAction, onDismiss: { Task { await refresh() } }) {
             ActionEditor(model: model)
         }
     }
@@ -177,7 +232,7 @@ private struct ActionEditor: View {
             HStack {
                 Spacer()
                 Button("Cancel") { dismiss() }
-                Button("Authorize") { save() }.disabled(name.isEmpty || target.isEmpty || device == nil)
+                Button("Allow Script to Run") { save() }.disabled(name.isEmpty || target.isEmpty || device == nil)
             }.padding([.horizontal, .bottom])
         }
         .frame(width: 510, height: 540).disabled(saving)

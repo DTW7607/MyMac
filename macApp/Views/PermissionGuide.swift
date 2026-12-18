@@ -10,7 +10,6 @@ final class PermissionCenter: NSObject, CLLocationManagerDelegate {
     private let location = CLLocationManager()
     private(set) var locationMessage: String?
     private var prompt: Task<Void, Never>?
-    private var window: NSWindow?
     private(set) var accessibility = KeyInjector.isTrusted
     private(set) var bluetooth = CBManager.authorization
     private(set) var locationStatus: CLAuthorizationStatus = .notDetermined
@@ -18,7 +17,7 @@ final class PermissionCenter: NSObject, CLLocationManagerDelegate {
     var wifiReady: Bool {
         locationEnabled && locationStatus == .authorizedAlways
     }
-    var ready: Bool { accessibility && wifiReady && bluetooth == .allowedAlways }
+    var controlReady: Bool { accessibility && bluetooth == .allowedAlways }
 
     override init() {
         super.init()
@@ -43,24 +42,8 @@ final class PermissionCenter: NSObject, CLLocationManagerDelegate {
         }
     }
 
-    func show() {
-        refresh()
-        if window == nil {
-            let panel = NSWindow(contentViewController: NSHostingController(rootView: PermissionGuide(center: self)))
-            panel.title = String(localized: "Permissions")
-            panel.styleMask = [.titled, .closable, .miniaturizable]
-            panel.isReleasedWhenClosed = false
-            panel.center()
-            window = panel
-        }
-        NSApp.activate()
-        window?.makeKeyAndOrderFront(nil)
-    }
-
     func requestLocation() {
-        if window?.isVisible != true { show() }
         if locationEnabled && location.authorizationStatus == .notDetermined {
-            window?.makeKeyAndOrderFront(nil)
             NSApp.activate()
             prompt?.cancel()
             locationMessage = String(localized: "Waiting for permission from macOS…")
@@ -87,36 +70,29 @@ final class PermissionCenter: NSObject, CLLocationManagerDelegate {
     }
 }
 
-private struct PermissionGuide: View {
+struct PermissionGuide: View {
     let center: PermissionCenter
     @Environment(\.controlActiveState) private var activity
 
     var body: some View {
         Form {
-            Section {
-                Text("Grant access to this copy of MyMac in System Settings → Privacy & Security. Check the app path if more than one copy is installed.")
-                HStack {
-                    Text(Bundle.main.bundlePath).font(.caption).foregroundStyle(.secondary)
-                        .textSelection(.enabled).lineLimit(2).truncationMode(.middle)
-                    Spacer()
-                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL]) }
-                }
-            }
-            Section {
+            Section("Connect and Control") {
                 row("Bluetooth", "antenna.radiowaves.left.and.right",
-                    "Connect a nearby iPhone or Apple Watch. Turn Bluetooth on and enable MyMac under Bluetooth.",
+                    "Connect a nearby iPhone or Apple Watch.",
                     center.bluetooth == .allowedAlways, restricted: center.bluetooth == .restricted) {
                     center.open("Privacy_Bluetooth")
                 }
                 row("Accessibility", "accessibility",
-                    "Required for Lock Screen, keyboard, trackpad, media keys, the system volume indicator and Spotlight. Enable this app under Accessibility. Use + to add it if missing.",
-                    center.accessibility) {
+                    "Use the keyboard, trackpad, media keys, screen lock and Spotlight.",
+                    center.accessibility, hint: "Enable MyMac under Accessibility. Use + to add it if missing.") {
                     if !center.accessibility { KeyInjector.requestTrust() }
                     center.open("Privacy_Accessibility")
                 }
+            }
+            Section("Optional Features") {
                 row("Wi-Fi & Location", "location.fill",
-                    "Allow Location Services for network names, scanning and joining Wi-Fi. Turn on Location Services for this Mac and this app.",
-                    center.wifiReady, restricted: center.locationStatus == .restricted,
+                    "Allow location access to see network names and join Wi-Fi networks.",
+                    center.wifiReady, optional: true, restricted: center.locationStatus == .restricted,
                     request: center.locationEnabled && center.locationStatus == .notDetermined) {
                     center.requestLocation()
                 }
@@ -129,14 +105,21 @@ private struct PermissionGuide: View {
                 }
                 AutomationAccess(center: center)
             }
-            HStack {
-                Button("Check Again") { center.refresh() }
-                Spacer()
-                Text("If access is still missing, quit and reopen this app.").font(.caption).foregroundStyle(.secondary)
+            DisclosureGroup("Troubleshooting") {
+                Text("Grant access to this copy of MyMac in System Settings → Privacy & Security. Check the app path if more than one copy is installed.")
+                HStack {
+                    Text(Bundle.main.bundlePath).font(.caption).foregroundStyle(.secondary)
+                        .textSelection(.enabled).lineLimit(2).truncationMode(.middle)
+                    Spacer()
+                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL]) }
+                }
+                HStack {
+                    Button("Check Again") { center.refresh() }
+                    Spacer()
+                    Text("If access is still missing, quit and reopen this app.").font(.caption).foregroundStyle(.secondary)
+                }
             }
         }
-        .formStyle(.grouped)
-        .frame(width: 586, height: 664)
         .onChange(of: activity, initial: true) { _, state in if state != .inactive { center.refresh() } }
         .task {
             while !Task.isCancelled {
@@ -147,23 +130,28 @@ private struct PermissionGuide: View {
     }
 
     private func row(_ title: LocalizedStringKey, _ icon: String, _ detail: LocalizedStringKey,
-                     _ granted: Bool?, restricted: Bool = false, request: Bool = false,
+                     _ granted: Bool, hint: LocalizedStringKey? = nil, optional: Bool = false,
+                     restricted: Bool = false, request: Bool = false,
                      open: @escaping () -> Void) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: icon).foregroundStyle(.tint).font(.title2).frame(width: 25)
             VStack(alignment: .leading, spacing: 5) {
                 HStack {
                     Text(title).font(.headline)
-                    if granted == true { Label("Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
-                    else if granted == nil { Text("As needed").foregroundStyle(.secondary) }
+                    if granted { Label("Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
                     else if restricted { Text("Restricted").foregroundStyle(.orange) }
+                    else if optional { Text("As needed").foregroundStyle(.secondary) }
                     else { Text("Not enabled").foregroundStyle(.orange) }
                 }
                 Text(detail).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                if !granted, let hint { Text(hint).fixedSize(horizontal: false, vertical: true) }
             }
             Spacer()
-            Button(action: open) {
-                if request { Text("Request Access") } else { Text("Open Settings") }
+            if !granted {
+                Button(action: open) {
+                    if request { Text("Request Access") } else { Text("System Settings…") }
+                }
+                .accessibilityHint(Text(title))
             }
         }
         .padding(.vertical, 4)

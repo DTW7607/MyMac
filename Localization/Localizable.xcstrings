@@ -35,6 +35,23 @@
         }
       }
     },
+    "%lld addresses": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld addresses"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个地址"
+          }
+        }
+      }
+    },
     "%lld dBm": {
       "extractionState": "manual",
       "localizations": {
@@ -65,6 +82,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "已连接 %lld 台设备"
+          }
+        }
+      }
+    },
+    "%lld%%": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld%%"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld%%"
+          }
+        }
+      }
+    },
+    "1 address": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 address"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 个地址"
           }
         }
       }
@@ -239,6 +290,23 @@
         }
       }
     },
+    "All Shortcuts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All Shortcuts"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有快捷指令"
+          }
+        }
+      }
+    },
     "All saved phone and watch approvals will be removed and connected devices will lose access. Reconnect each device and select Allow on this Mac to pair again. Your Mac identity and app settings will be kept.": {
       "extractionState": "manual",
       "localizations": {
@@ -337,6 +405,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "允许定位服务以读取、扫描和加入无线局域网。请为这台 Mac 和本应用开启定位服务。"
+          }
+        }
+      }
+    },
+    "Allow Microphone and Speech Recognition in Settings.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow Microphone and Speech Recognition in Settings."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在“设置”中允许访问麦克风和语音识别。"
+          }
+        }
+      }
+    },
+    "Allow Shortcuts Events to show original shortcut icons and colors. For scripts, open the target app, select it below and request access.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow Shortcuts Events to show original shortcut icons and colors. For scripts, open the target app, select it below and request access."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许访问“快捷指令事件”可显示原指令的图标和颜色。使用脚本时，请打开目标应用，在下方选择并请求访问。"
           }
         }
       }
@@ -460,6 +562,40 @@
         }
       }
     },
+    "Ask Siri": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask Siri"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "询问 Siri"
+          }
+        }
+      }
+    },
+    "Asleep": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asleep"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "息屏"
+          }
+        }
+      }
+    },
     "Authorize": {
       "extractionState": "manual",
       "localizations": {
@@ -494,6 +630,23 @@
         }
       }
     },
+    "Authorized iPhone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Authorized iPhone"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已授权的 iPhone"
+          }
+        }
+      }
+    },
     "Authorized scripts": {
       "extractionState": "manual",
       "localizations": {
@@ -511,6 +664,23 @@
         }
       }
     },
+    "Automatic": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动"
+          }
+        }
+      }
+    },
     "Automation": {
       "extractionState": "manual",
       "localizations": {
@@ -524,6 +694,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "自动化"
+          }
+        }
+      }
+    },
+    "Awake": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Awake"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "亮屏"
           }
         }
       }
@@ -698,6 +885,23 @@
         }
       }
     },
+    "Brightness": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brightness"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "亮度"
+          }
+        }
+      }
+    },
     "Brightness down": {
       "extractionState": "manual",
       "localizations": {
@@ -711,6 +915,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "调低亮度"
+          }
+        }
+      }
+    },
+    "Brightness is unavailable for this display.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brightness is unavailable for this display."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前显示器不支持调节亮度。"
           }
         }
       }
@@ -817,6 +1038,23 @@
         }
       }
     },
+    "Check Wi-Fi on your Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check Wi-Fi on your Mac."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在 Mac 上查看无线局域网。"
+          }
+        }
+      }
+    },
     "Check Wi-Fi power.": {
       "extractionState": "manual",
       "localizations": {
@@ -868,6 +1106,23 @@
         }
       }
     },
+    "Choose a paired iPhone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a paired iPhone"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择已配对的 iPhone"
+          }
+        }
+      }
+    },
     "Choose a running app": {
       "extractionState": "manual",
       "localizations": {
@@ -915,6 +1170,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "在 iPhone 设置中选择应用语言。如果看不到“语言”，请先在“设置 → 通用 → 语言与地区”中添加另一种语言。"
+          }
+        }
+      }
+    },
+    "Clear": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除"
+          }
+        }
+      }
+    },
+    "Clear the Siri input on your Mac first.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear the Siri input on your Mac first."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先清空 Mac 上 Siri 输入框中的内容。"
           }
         }
       }
@@ -1021,6 +1310,57 @@
         }
       }
     },
+    "Configure DNS": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configure DNS"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "配置 DNS"
+          }
+        }
+      }
+    },
+    "Configure IP": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configure IP"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "配置 IP"
+          }
+        }
+      }
+    },
+    "Configure Proxy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configure Proxy"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "配置代理"
+          }
+        }
+      }
+    },
     "Connect": {
       "extractionState": "manual",
       "localizations": {
@@ -1106,23 +1446,6 @@
         }
       }
     },
-    "Connect your Mac to Wi-Fi and discover nearby networks and hotspots. [Learn more…](lazyremote:about-wifi)": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connect your Mac to Wi-Fi and discover nearby networks and hotspots. [Learn more…](lazyremote:about-wifi)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "让 Mac 接入无线局域网，查看附近的网络和热点。[进一步了解…](lazyremote:about-wifi)"
-          }
-        }
-      }
-    },
     "Connected": {
       "extractionState": "manual",
       "localizations": {
@@ -1136,6 +1459,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "已连接"
+          }
+        }
+      }
+    },
+    "Connected to power": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connected to power"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已接入电源"
           }
         }
       }
@@ -1170,6 +1510,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在连接…"
+          }
+        }
+      }
+    },
+    "Connection Details": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection Details"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接详情"
           }
         }
       }
@@ -1242,6 +1599,23 @@
         }
       }
     },
+    "Control Pad": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Control Pad"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "遥控面板"
+          }
+        }
+      }
+    },
     "Could not advertise the secure Bluetooth service.": {
       "extractionState": "manual",
       "localizations": {
@@ -1272,6 +1646,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "无法确认当前连接的网络。"
+          }
+        }
+      }
+    },
+    "Could not confirm unlock. Check the login screen on your Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not confirm unlock. Check the login screen on your Mac."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未能确认解锁，请检查 Mac 登录界面。"
           }
         }
       }
@@ -1446,6 +1837,23 @@
         }
       }
     },
+    "Could not update Remote Unlock. Check Keychain access.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not update Remote Unlock. Check Keychain access."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法更新远程解锁设置，请检查钥匙串访问权限。"
+          }
+        }
+      }
+    },
     "Create a shortcut in Shortcuts on your Mac, or authorize a local script in MyMac.": {
       "extractionState": "manual",
       "localizations": {
@@ -1459,6 +1867,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "在 Mac 的“快捷指令”中创建快捷指令，或在 MyMac 中授权本地脚本。"
+          }
+        }
+      }
+    },
+    "DHCP with manual address": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DHCP with manual address"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用 DHCP（手动设定地址）"
           }
         }
       }
@@ -1514,6 +1939,23 @@
         }
       }
     },
+    "Device Status": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Device Status"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设备状态"
+          }
+        }
+      }
+    },
     "Device approval expired. Reconnect the device.": {
       "extractionState": "manual",
       "localizations": {
@@ -1527,6 +1969,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "授权请求已过期，请重新连接设备。"
+          }
+        }
+      }
+    },
+    "Dictate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictate"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "听写"
+          }
+        }
+      }
+    },
+    "Disable and Delete Password": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disable and Delete Password"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停用并删除密码"
+          }
+        }
+      }
+    },
+    "Display": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Display"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示器"
+          }
+        }
+      }
+    },
+    "Display On": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Display On"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "是否亮屏"
           }
         }
       }
@@ -1599,6 +2109,57 @@
         }
       }
     },
+    "Enable Remote Unlock": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable Remote Unlock"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "启用远程解锁"
+          }
+        }
+      }
+    },
+    "Enable Siri and Type to Siri on your Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable Siri and Type to Siri on your Mac."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在 Mac 上开启 Siri 和“键入以与 Siri 对话”。"
+          }
+        }
+      }
+    },
+    "Enable on Mac": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable on Mac"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Mac 上启用"
+          }
+        }
+      }
+    },
     "Enable the selected app under MyMac in Automation.": {
       "extractionState": "manual",
       "localizations": {
@@ -1612,6 +2173,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "请在“自动化”中展开 MyMac，开启所选应用。"
+          }
+        }
+      }
+    },
+    "Enable this iPhone under Remote Unlock in MyMac Settings on your Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable this iPhone under Remote Unlock in MyMac Settings on your Mac."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先在 Mac 的 MyMac 设置中打开“远程解锁”，并授权这台 iPhone。"
           }
         }
       }
@@ -1905,19 +2483,19 @@
         }
       }
     },
-    "Gets your Mac’s Wi-Fi connection, volume and battery level.": {
+    "Gets your Mac’s screen lock, display, Wi-Fi, volume and battery status.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gets your Mac’s Wi-Fi connection, volume and battery level."
+            "value": "Gets your Mac’s screen lock, display, Wi-Fi, volume and battery status."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "获取 Mac 的无线局域网连接状态、音量和电量。"
+            "value": "获取 Mac 的锁屏、显示器、无线局域网、音量和电池状态。"
           }
         }
       }
@@ -1935,6 +2513,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "在“系统设置 → 隐私与安全性”中为当前版本的 MyMac 授权。安装了多个版本时，请核对下方应用路径。"
+          }
+        }
+      }
+    },
+    "HTTP Proxy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTTP Proxy"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTTP 代理"
           }
         }
       }
@@ -2003,6 +2598,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "IPv4 地址"
+          }
+        }
+      }
+    },
+    "IPv6 Address": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IPv6 Address"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IPv6 地址"
           }
         }
       }
@@ -2092,19 +2704,19 @@
         }
       }
     },
-    "Join Network or Hotspot": {
+    "Join This Network on Mac": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Join Network or Hotspot"
+            "value": "Join This Network on Mac"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "加入网络或个人热点"
+            "value": "让 Mac 加入此网络"
           }
         }
       }
@@ -2156,6 +2768,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在加入…"
+          }
+        }
+      }
+    },
+    "Just now": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Just now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刚刚"
           }
         }
       }
@@ -2279,6 +2908,23 @@
         }
       }
     },
+    "Last updated %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last updated %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上次更新于%@"
+          }
+        }
+      }
+    },
     "Last updated %@ ago": {
       "extractionState": "manual",
       "localizations": {
@@ -2309,40 +2955,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "登录时打开"
-          }
-        }
-      }
-    },
-    "MyMac": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MyMac"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MyMac"
-          }
-        }
-      }
-    },
-    "MyMac Settings": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MyMac Settings"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MyMac 设置"
           }
         }
       }
@@ -2500,6 +3112,23 @@
         }
       }
     },
+    "Locked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Locked"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已锁屏"
+          }
+        }
+      }
+    },
     "Locks the screen on your Mac.": {
       "extractionState": "manual",
       "localizations": {
@@ -2534,6 +3163,40 @@
         }
       }
     },
+    "Low Data Mode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Low Data Mode"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "低数据模式"
+          }
+        }
+      }
+    },
+    "Low Data Mode reduces background network activity on your Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Low Data Mode reduces background network activity on your Mac."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "低数据模式会减少 Mac 在后台使用的网络流量。"
+          }
+        }
+      }
+    },
     "Mac": {
       "extractionState": "manual",
       "localizations": {
@@ -2547,6 +3210,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mac"
+          }
+        }
+      }
+    },
+    "Mac Connection": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac Connection"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac 连接状态"
           }
         }
       }
@@ -2636,6 +3316,40 @@
         }
       }
     },
+    "Mac is not locked.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac is not locked."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac 当前未锁定。"
+          }
+        }
+      }
+    },
+    "Mac login password": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac login password"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac 登录密码"
+          }
+        }
+      }
+    },
     "Mac operation failed. Check permissions and settings.": {
       "extractionState": "manual",
       "localizations": {
@@ -2670,6 +3384,23 @@
         }
       }
     },
+    "Mac still appears locked after submission. Check the login screen before trying again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac still appears locked after submission. Check the login screen before trying again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已提交解锁请求，Mac 仍显示锁定。请先查看登录界面，再决定是否重试。"
+          }
+        }
+      }
+    },
     "Mac unavailable. Action not sent.": {
       "extractionState": "manual",
       "localizations": {
@@ -2683,6 +3414,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "无法连接 Mac，操作尚未发送。"
+          }
+        }
+      }
+    },
+    "Manage Auto-Join, private addresses and saved networks in Wi-Fi settings on your Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manage Auto-Join, private addresses and saved networks in Wi-Fi settings on your Mac."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Mac 的“系统设置”>“无线局域网”中管理自动加入、私有地址和已知网络。"
+          }
+        }
+      }
+    },
+    "Manual": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manual"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手动"
           }
         }
       }
@@ -2738,6 +3503,57 @@
         }
       }
     },
+    "Mission Control": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mission Control"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "调度中心"
+          }
+        }
+      }
+    },
+    "MyMac": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MyMac"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MyMac"
+          }
+        }
+      }
+    },
+    "MyMac Settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MyMac Settings"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MyMac 设置"
+          }
+        }
+      }
+    },
     "Nearby Networks": {
       "extractionState": "manual",
       "localizations": {
@@ -2768,6 +3584,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "网络"
+          }
+        }
+      }
+    },
+    "Network Information": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Network Information"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网络信息"
           }
         }
       }
@@ -2891,6 +3724,23 @@
         }
       }
     },
+    "Next Desktop": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next Desktop"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一个桌面"
+          }
+        }
+      }
+    },
     "Next track": {
       "extractionState": "manual",
       "localizations": {
@@ -2942,6 +3792,23 @@
         }
       }
     },
+    "No focused password field. Show the login screen for this user on your Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No focused password field. Show the login screen for this user on your Mac."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未找到当前用户的密码输入框。请在 Mac 登录界面选中当前用户并点按密码框。"
+          }
+        }
+      }
+    },
     "No known networks nearby.": {
       "extractionState": "manual",
       "localizations": {
@@ -2972,6 +3839,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "没有弹窗？请在系统设置中检查定位服务后重试。"
+          }
+        }
+      }
+    },
+    "No readable reply from Siri. Check your Mac before sending again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No readable reply from Siri. Check your Mac before sending again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未读到 Siri 的文字回答。再次发送前，请先查看 Mac 上的结果。"
           }
         }
       }
@@ -3112,19 +3996,36 @@
         }
       }
     },
-    "Only for scripts that control another app. Open that app, select it below and request access. macOS lists MyMac in Automation after a request.": {
+    "On": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only for scripts that control another app. Open that app, select it below and request access. macOS lists MyMac in Automation after a request."
+            "value": "On"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅控制其他应用的脚本需要。先打开目标应用，在下方选中它并请求授权。发起请求后，系统才会在“自动化”列表中显示 MyMac。"
+            "value": "开启"
+          }
+        }
+      }
+    },
+    "On-device dictation is unavailable. Type your question instead.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On-device dictation is unavailable. Type your question instead."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本机听写不可用，请键入问题。"
           }
         }
       }
@@ -3180,23 +4081,6 @@
         }
       }
     },
-    "Open MyMac on your iPhone or Apple Watch to pair.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open MyMac on your iPhone or Apple Watch to pair."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在 iPhone 或 Apple Watch 上打开 MyMac进行配对。"
-          }
-        }
-      }
-    },
     "Open MyMac Settings…": {
       "extractionState": "manual",
       "localizations": {
@@ -3210,6 +4094,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "打开 MyMac 设置…"
+          }
+        }
+      }
+    },
+    "Open MyMac on your iPhone or Apple Watch to pair.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open MyMac on your iPhone or Apple Watch to pair."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 iPhone 或 Apple Watch 上打开 MyMac进行配对。"
           }
         }
       }
@@ -3639,6 +4540,40 @@
         }
       }
     },
+    "Personal Hotspot is unavailable.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personal Hotspot is unavailable."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "个人热点不可用。"
+          }
+        }
+      }
+    },
+    "Personal Hotspots": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personal Hotspots"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "个人热点"
+          }
+        }
+      }
+    },
     "Phone · input, Wi-Fi and all Mac shortcuts when locked": {
       "extractionState": "manual",
       "localizations": {
@@ -3673,6 +4608,23 @@
         }
       }
     },
+    "Please wait before trying again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Please wait before trying again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请稍后再试。"
+          }
+        }
+      }
+    },
     "Power Source": {
       "extractionState": "manual",
       "localizations": {
@@ -3686,6 +4638,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "电源"
+          }
+        }
+      }
+    },
+    "Previous Desktop": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous Desktop"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上一个桌面"
           }
         }
       }
@@ -3788,6 +4757,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "遥控器"
+          }
+        }
+      }
+    },
+    "Remote Unlock": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remote Unlock"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "远程解锁"
           }
         }
       }
@@ -4217,6 +5203,57 @@
         }
       }
     },
+    "Screen Control": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screen Control"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "屏幕控制"
+          }
+        }
+      }
+    },
+    "Screen Lock": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screen Lock"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "锁屏状态"
+          }
+        }
+      }
+    },
+    "Screen Locked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screen Locked"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "是否锁屏"
+          }
+        }
+      }
+    },
     "Script": {
       "extractionState": "manual",
       "localizations": {
@@ -4489,6 +5526,23 @@
         }
       }
     },
+    "See the full reply on your Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See the full reply on your Mac."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Mac 上查看完整回答。"
+          }
+        }
+      }
+    },
     "Selected": {
       "extractionState": "manual",
       "localizations": {
@@ -4591,6 +5645,23 @@
         }
       }
     },
+    "Set up Remote Unlock again in MyMac on your Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up Remote Unlock again in MyMac on your Mac."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在 Mac 的 MyMac 设置中重新配置“远程解锁”。"
+          }
+        }
+      }
+    },
     "Sets your Mac’s output volume to a percentage.": {
       "extractionState": "manual",
       "localizations": {
@@ -4676,6 +5747,23 @@
         }
       }
     },
+    "Shortcut Options": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shortcut Options"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "快捷指令选项"
+          }
+        }
+      }
+    },
     "Shortcuts": {
       "extractionState": "manual",
       "localizations": {
@@ -4757,6 +5845,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "信号强度"
+          }
+        }
+      }
+    },
+    "Siri": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Siri"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Siri"
           }
         }
       }
@@ -4863,6 +5968,23 @@
         }
       }
     },
+    "Stop Dictation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop Dictation"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止听写"
+          }
+        }
+      }
+    },
     "Subnet Mask": {
       "extractionState": "manual",
       "localizations": {
@@ -4897,19 +6019,19 @@
         }
       }
     },
-    "Tap a network to join on your Mac. Saved networks use macOS credentials. You’ll be asked for a password only when needed.": {
+    "Swipe left or right to switch desktops.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap a network to join on your Mac. Saved networks use macOS credentials. You’ll be asked for a password only when needed."
+            "value": "Swipe left or right to switch desktops."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "轻点网络，让 Mac 加入。已知网络会使用 macOS 保存的凭据，只有需要密码时才会提示你输入。"
+            "value": "左右轻扫以切换桌面。"
           }
         }
       }
@@ -4965,6 +6087,40 @@
         }
       }
     },
+    "The Mac display did not wake.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Mac display did not wake."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac 屏幕未唤醒。"
+          }
+        }
+      }
+    },
+    "The login password stays in this Mac’s Keychain. Only the selected phone can request an unlock after identity verification. Requires Accessibility.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The login password stays in this Mac’s Keychain. Only the selected phone can request an unlock after identity verification. Requires Accessibility."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录密码仅保存在本机钥匙串中。只有选中的 iPhone 可以在验证身份后请求解锁。需要辅助功能权限。"
+          }
+        }
+      }
+    },
     "The password is sent securely to your Mac to join this network.": {
       "extractionState": "manual",
       "localizations": {
@@ -4995,6 +6151,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "将移除已保存的 Mac 身份。请仅重新连接受信任的 Mac。"
+          }
+        }
+      }
+    },
+    "The secure login field changed. Sign in on your Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The secure login field changed. Sign in on your Mac."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密码框焦点已变化，解锁已停止。请在 Mac 上登录。"
           }
         }
       }
@@ -5220,6 +6393,23 @@
         }
       }
     },
+    "Type a question for Siri on your Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type a question for Siri on your Mac."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入问题，询问 Mac 上的 Siri。"
+          }
+        }
+      }
+    },
     "Type on Mac…": {
       "extractionState": "manual",
       "localizations": {
@@ -5233,6 +6423,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "在 Mac 上键入…"
+          }
+        }
+      }
+    },
+    "Type to Siri": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type to Siri"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过键入使用 Siri"
           }
         }
       }
@@ -5288,6 +6495,23 @@
         }
       }
     },
+    "Unlock Screen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock Screen"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解锁屏幕"
+          }
+        }
+      }
+    },
     "Unlock and connect to your approved Mac first.": {
       "extractionState": "manual",
       "localizations": {
@@ -5301,6 +6525,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "请先解锁并连接已授权的 Mac。"
+          }
+        }
+      }
+    },
+    "Unlock the paired Mac": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock the paired Mac"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解锁已配对的 Mac"
+          }
+        }
+      }
+    },
+    "Unlock your Mac to use Siri.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock your Mac to use Siri."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先解锁 Mac，再使用 Siri。"
+          }
+        }
+      }
+    },
+    "Unlocked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlocked"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已解锁"
           }
         }
       }
@@ -5458,6 +6733,23 @@
         }
       }
     },
+    "Waiting for Siri…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for Siri…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在等待 Siri 回答…"
+          }
+        }
+      }
+    },
     "Waiting for approval": {
       "extractionState": "manual",
       "localizations": {
@@ -5560,6 +6852,23 @@
         }
       }
     },
+    "Wi-Fi %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi-Fi %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无线局域网 %@"
+          }
+        }
+      }
+    },
     "Wi-Fi & Location": {
       "extractionState": "manual",
       "localizations": {
@@ -5573,6 +6882,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "无线局域网与定位"
+          }
+        }
+      }
+    },
+    "Wi-Fi Address": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi-Fi Address"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无线局域网地址"
           }
         }
       }
@@ -5692,6 +7018,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "无线局域网设置结果"
+          }
+        }
+      }
+    },
+    "Wi-Fi Type": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi-Fi Type"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无线局域网类型"
+          }
+        }
+      }
+    },
+    "Wi-Fi is off on your Mac. You can still control it over Bluetooth.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi-Fi is off on your Mac. You can still control it over Bluetooth."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac 的无线局域网已关闭。你仍可通过蓝牙控制这台 Mac。"
           }
         }
       }

@@ -3,37 +3,16 @@ import SwiftUI
 
 struct KeyboardSurface: View {
     let model: RemoteViewModel
+    let dismiss: () -> Void
     @Environment(\.verticalSizeClass) private var sizeClass
     @State private var focused = false
     @State private var composing = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            GeometryReader { space in
-                if space.size.height > 85 {
-                    VStack(spacing: 10) {
-                        if space.size.height > 158 {
-                            Image(systemName: "laptopcomputer")
-                                .font(.system(size: 55, weight: .medium))
-                                .foregroundStyle(.blue.gradient)
-                                .accessibilityHidden(true)
-                        }
-                        Text(model.statusText)
-                            .font(.title3.weight(.semibold))
-                            .lineLimit(1).truncationMode(.middle)
-                        if model.isConnected {
-                            Text("Text appears on your Mac as you type.")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .padding(.horizontal, 20)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-            }
-            .contentShape(Rectangle())
-            .onTapGesture { focused = false }
+        ZStack(alignment: .bottom) {
+            InputBackdrop().ignoresSafeArea().contentShape(Rectangle())
+                .onTapGesture(perform: dismiss)
+                .accessibilityHidden(true)
 
             let compact = sizeClass == .compact
             let layout = compact ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
@@ -73,27 +52,19 @@ struct KeyboardSurface: View {
             }
             .buttonStyle(.plain)
             .disabled(!model.isConnected)
-            .background(Color(uiColor: .secondarySystemGroupedBackground),
-                        in: RoundedRectangle(cornerRadius: 25, style: .continuous))
+            .searchGlass(in: RoundedRectangle(cornerRadius: 25, style: .continuous))
             .frame(maxWidth: 560)
-            .padding(.horizontal, 16)
-            .padding(.bottom, 12)
+            .padding(.horizontal, 14)
+            .padding(.bottom, 8)
         }
-        .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    focused.toggle()
-                } label: {
-                    Image(systemName: focused ? "keyboard.chevron.compact.down" : "keyboard")
-                }
-                .accessibilityLabel(focused ? Text("Hide Keyboard") : Text("Show Keyboard"))
-                .disabled(!model.isConnected)
-            }
+        .accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape, dismiss)
+        .task {
+            await Task.yield()
+            if !Task.isCancelled { focused = model.isConnected }
         }
-        .onAppear { focused = model.isConnected }
-        .onChange(of: model.isConnected) { _, connected in focused = connected }
-        .onDisappear { model.resetText() }
+        .onChange(of: focused) { if !focused { dismiss() } }
+        .onDisappear { focused = false; model.resetText() }
     }
 
     private func arrow(_ command: Command, _ symbol: String, _ title: LocalizedStringKey) -> some View {

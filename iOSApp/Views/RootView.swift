@@ -1,12 +1,13 @@
+import LocalAuthentication
 import RemoteClientCore
 import RemoteProtocol
 import SwiftUI
 
 enum SettingsItem: String, Hashable, Identifiable {
-    case device = "Mac", wifi = "Wi-Fi", volume = "Volume", battery = "Battery"
-    case lock = "Lock Screen", trackpad = "Trackpad", remote = "Remote"
+    case device = "Mac", wifi = "Wi-Fi", volume = "Volume"
+    case brightness = "Brightness"
+    case trackpad = "Trackpad", remote = "Remote"
     case keyboard = "Keyboard", spotlight = "Spotlight", actions = "Shortcuts"
-    case language = "Language"
 
     var id: Self { self }
     var title: String { NSLocalizedString(rawValue, comment: "Settings row") }
@@ -15,14 +16,12 @@ enum SettingsItem: String, Hashable, Identifiable {
         case .device: ("desktopcomputer", .gray)
         case .wifi: ("wifi", .blue)
         case .volume: ("speaker.wave.2.fill", .pink)
-        case .battery: ("battery.100percent", .green)
-        case .lock: ("lock.fill", .indigo)
+        case .brightness: ("sun.max.fill", .orange)
         case .trackpad: ("rectangle.and.hand.point.up.left.fill", .blue)
         case .remote: ("appletvremote.gen4.fill", .black)
         case .keyboard: ("keyboard.fill", .gray)
         case .spotlight: ("magnifyingglass", .purple)
         case .actions: ("square.stack.3d.up.fill", .indigo)
-        case .language: ("globe", .blue)
         }
     }
 }
@@ -31,33 +30,23 @@ struct RootView: View {
     let model: RemoteViewModel
     private let remote = SystemController.shared
     @State private var path: [SettingsItem] = []
-    @State private var spotlight = false
-    @State private var query = ""
     @State private var notice: String?
-    @State private var confirmLock = false
-    @State private var locking = false
+    @State private var overlay: SettingsItem?
+    @State private var siri = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var phase
+    @State private var screenTask: Task<Void, Never>?
+    @State private var showScreenProgress = false
+    @State private var authenticating = false
+    @State private var lastUnlock: ContinuousClock.Instant?
+    private var locking: Bool { screenTask != nil }
     @ScaledMetric(relativeTo: .body) private var tile: CGFloat = 28
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    private var name: String {
-        if case .connected(let current) = remote.status { return current }
-        return remote.cache?.name ?? "Mac"
-    }
-
-    private var groups: [[SettingsItem]] {
-        let groups: [[SettingsItem]] = [
-            [.device], [.volume], [.wifi, .battery, .lock],
-            [.trackpad, .remote, .keyboard, .spotlight], [.actions, .language]
-        ]
-        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return groups }
-        return groups.map { group in
-            group.filter { item in
-                [item.title, item.rawValue, detail(item), item == .device ? name : ""]
-                    .contains { $0.localizedStandardContains(text) }
-            }
-        }.filter { !$0.isEmpty }
-    }
+    private let groups: [[SettingsItem]] = [
+        [.device], [.volume, .brightness], [.wifi],
+        [.trackpad, .remote], [.actions]
+    ]
 
     var body: some View {
         let separatorInset: CGFloat = min(tile, 42) + 14
@@ -73,6 +62,8 @@ struct RootView: View {
                         ForEach(group) { item in
                             if item == .volume {
                                 volumeSlider
+                            } else if item == .brightness {
+                                brightnessSlider
                             } else {
                                 row(item)
                                     .frame(minHeight: 29)
@@ -80,10 +71,14 @@ struct RootView: View {
                                     .alignmentGuide(.listRowSeparatorLeading) { _ in return separatorInset }
                             }
                         }
-                    } header: {
-                        if group.first == .volume { Text("Volume") }
                     } footer: {
-                        if group.first == .volume && remote.connected {
+                        if group.contains(.brightness) && remote.connected {
+                            if let error = remote.brightnessError { Text(error) }
+                            else if remote.screen != nil && remote.brightness == nil {
+                                Text("Brightness is unavailable for this display.")
+                            }
+                        }
+                        if group.contains(.volume) && remote.connected {
                             if let error = remote.volumeError {
                                 Text(error)
                             } else if let snapshot = remote.cache, snapshot.state.volume == nil {
@@ -94,7 +89,7 @@ struct RootView: View {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(model.statusText)
                                 if let date = remote.cache?.time {
-                                    Text("Last updated \(date, style: .relative) ago")
+                                    LastUpdate(date: date)
                                 }
                             }
                         }
@@ -102,95 +97,239 @@ struct RootView: View {
                 }
             }
             .listStyle(.insetGrouped)
-            .overlay { if groups.isEmpty { ContentUnavailableView.search(text: query) } }
             .navigationTitle("MyMac")
             .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $query, prompt: "Search")
+            .onDisappear {
+                screenTask?.cancel()
+                remote.editVolume(false)
+                remote.editBrightness(false)
+            }
+            .overlay {
+                if siri {
+                    Color.clear.contentShape(Rectangle()).ignoresSafeArea()
+                        .onTapGesture { siri = false }
+                        .accessibilityHidden(true)
+                }
+            }
+            .modifier(SiriPanel(active: $siri, enabled: remote.connected && !locked && !locking))
+            .toolbar {
+                if #available(iOS 26.0, *) {
+                    ToolbarItem(placement: .bottomBar) {
+                        lockButton
+                            .glassEffect(.regular.interactive(), in: Circle())
+                            // Offset the toolbar's extra inset around a standalone item.
+                            .padding(.horizontal, -5)
+                    }
+                    .sharedBackgroundVisibility(.hidden)
+                    ToolbarSpacer(.fixed, placement: .bottomBar)
+                    DefaultToolbarItem(kind: .search, placement: .bottomBar)
+                } else {
+                    ToolbarItem(placement: .bottomBar) {
+                        lockButton.background(.regularMaterial, in: Circle())
+                    }
+                }
+            }
             .navigationDestination(for: SettingsItem.self) { item in
                 switch item {
-                case .trackpad, .remote, .keyboard:
-                    InputSurface(tool: item, model: model) { path.append($0) }
+                case .trackpad, .remote:
+                    InputSurface(tool: item, model: model, open: openTool)
                 case .device: DeviceSettings(model: model)
                 case .wifi: WiFiSettings(model: model)
-                case .language: LanguageSettings()
                 case .actions: ShortcutGrid(model: model)
-                case .battery: BatteryPanel(model: model)
-                case .lock, .spotlight, .volume: EmptyView()
+                case .keyboard, .spotlight, .brightness, .volume: EmptyView()
                 }
             }
-            .blur(radius: spotlight ? 14 : 0)
-            .fullScreenCover(isPresented: $spotlight) {
-                SpotlightOverlay(model: model) { closeMac in
-                    guard spotlight else { return }
-                    spotlight = false
-                    if closeMac { model.tap(.spotlight, feedback: false) }
-                }
-                .presentationBackground(.clear)
-                .ignoresSafeArea(.keyboard)
-            }
-            .alert("Lock Screen", isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
+            .alert("Screen Control", isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
                 Button("OK") { notice = nil }
             } message: { Text(notice ?? "") }
         }
+        .allowsHitTesting(overlay == nil)
+        .accessibilityHidden(overlay != nil)
+        .blur(radius: overlay != nil ? 8 : 0)
+        .overlay {
+            if overlay == .spotlight {
+                SpotlightOverlay(model: model) { overlay = nil }
+            } else if overlay == .keyboard {
+                KeyboardSurface(model: model) { overlay = nil }
+            }
+        }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: overlay)
+        .onChange(of: phase) {
+            if phase == .background || (phase == .inactive && !authenticating) {
+                screenTask?.cancel()
+            }
+        }
+        .onChange(of: remote.session) {
+            screenTask?.cancel()
+            lastUnlock = nil
+            overlay = nil
+            siri = false
+        }
+        .task(id: remote.connected && phase == .active ? remote.session : nil, priority: .utility) {
+            if remote.connected && phase == .active { await remote.prepareShortcutsAtLaunch() }
+        }
+        .task(id: path.isEmpty && overlay == nil && !siri && remote.connected && phase == .active) {
+            while path.isEmpty && overlay == nil && !siri && remote.connected && phase == .active && !Task.isCancelled {
+                if !locking && !remote.controlsBusy { await remote.refreshDisplay() }
+                do { try await Task.sleep(for: .seconds(2)) } catch { return }
+            }
+        }
+    }
+
+    private func openTool(_ item: SettingsItem) {
+        guard overlay == nil, model.isConnected else { return }
+        if item == .spotlight { model.tap(.spotlight) }
+        overlay = item
+    }
+
+    private var locked: Bool { remote.screen?.locked == true }
+
+    private var lockButton: some View {
+        Button { changeLock(unlock: locked) } label: {
+            ZStack {
+                if showScreenProgress {
+                    ProgressView()
+                } else {
+                    Image(systemName: locked ? "lock.fill" : "lock.open.fill")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 20, height: 20)
+                        .contentTransition(.symbolEffect(.replace))
+                }
+            }
+            .frame(width: 48, height: 48)
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(locked ? Text("Unlock Screen") : Text("Lock Screen"))
+        .disabled(!remote.connected || locking || remote.screen?.locked == nil)
     }
 
     @ViewBuilder private func row(_ item: SettingsItem) -> some View {
         switch item {
-        case .lock:
-            Button { confirmLock = true } label: {
-                label(item).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .disabled(!remote.connected || locking)
-            .confirmationDialog("Lock this Mac?", isPresented: $confirmLock, titleVisibility: .visible) {
-                Button("Lock Screen") {
-                    Task {
-                        guard remote.connected, !locking else { return }
-                        locking = true
-                        defer { locking = false }
-                        let response = await remote.requestFromUI(.lock)
-                        if response.status != .sent { notice = localizedMessage(response.summary) }
-                    }
-                }
-                Button("Cancel", role: .cancel) {}
-            }
-        case .trackpad, .remote, .keyboard:
+        case .trackpad, .remote:
             NavigationLink(value: item) { label(item) }
                 .disabled(!remote.connected)
-        case .spotlight:
-            Button {
-                model.tap(.spotlight)
-                spotlight = true
-            } label: {
-                HStack {
-                    label(item)
-                    Image(systemName: "chevron.forward").font(.footnote.bold()).foregroundStyle(.tertiary)
-                }.contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .disabled(!remote.connected)
         default:
             NavigationLink(value: item) { label(item) }
         }
+    }
+
+    private func changeLock(unlock: Bool) {
+        guard remote.connected, !locking, remote.screen?.locked == unlock else { return }
+        let session = remote.session
+        screenTask = Task {
+            defer { screenTask = nil }
+            if unlock {
+                guard remote.canUnlock else {
+                    notice = String(localized: "Enable this iPhone under Remote Unlock in MyMac Settings on your Mac.")
+                    return
+                }
+                authenticating = true
+                defer { authenticating = false }
+                do {
+                    let reason = String(localized: "Unlock the paired Mac")
+                    guard try await LAContext().evaluatePolicy(.deviceOwnerAuthentication,
+                                                               localizedReason: reason) else { return }
+                    // Face ID can finish before the scene becomes active again.
+                    for _ in 0..<20 {
+                        guard phase == .inactive, !Task.isCancelled else { break }
+                        try? await Task.sleep(for: .milliseconds(50))
+                    }
+                } catch {
+                    if let failure = error as? LAError, [.userCancel, .systemCancel, .appCancel].contains(failure.code) { return }
+                    notice = error.localizedDescription
+                    return
+                }
+            }
+            guard !Task.isCancelled, session == remote.session, remote.connected,
+                  remote.screen?.locked == unlock else { return }
+            let indicator = Task {
+                do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
+                guard !Task.isCancelled else { return }
+                showScreenProgress = true
+            }
+            defer {
+                indicator.cancel()
+                showScreenProgress = false
+            }
+
+            let reply = unlock ? await requestUnlock(session: session) : await remote.requestFromUI(.lock)
+            guard let result = reply, !Task.isCancelled, session == remote.session, remote.connected else { return }
+            // Publish the confirmed state before removing the spinner in the same UI update.
+            if unlock && result.status == .completed {
+                remote.recordConfirmedUnlock()
+                return
+            }
+
+            // Lock acknowledges dispatch only. Keep showing progress until the Mac
+            // reports the change, without sending another lock command.
+            let lockingMac = !unlock && result.status == .sent
+            let deadline = ContinuousClock.now + .seconds(2)
+            while true {
+                await remote.refreshDisplay()
+                guard !Task.isCancelled, session == remote.session, remote.connected else { return }
+                guard lockingMac, remote.screen?.locked != true, ContinuousClock.now < deadline else { break }
+                do { try await Task.sleep(for: .milliseconds(200)) } catch { return }
+            }
+            if !lockingMac && !(unlock && remote.screen?.locked == false) {
+                notice = localizedMessage(result.summary)
+            }
+        }
+    }
+
+    private func requestUnlock(session: UUID) async -> MacResult? {
+        await UnlockRetry.perform(
+            lastConfirmed: lastUnlock,
+            isCurrent: { session == remote.session && remote.connected && remote.canUnlock &&
+                phase == .active && path.isEmpty && !siri },
+            request: { action in
+                let reply = await remote.requestFromUI(action)
+                if action == .unlock, reply.status == .completed, session == remote.session {
+                    lastUnlock = .now
+                }
+                return reply
+            }
+        )
+    }
+
+    private var brightnessSlider: some View {
+        HStack(spacing: 0) {
+            Button { model.tap(.brightnessDown) } label: {
+                Image(systemName: "sun.min.fill").frame(width: 44, height: 46).contentShape(Rectangle())
+            }.accessibilityLabel("Brightness down")
+            Slider(value: Binding(get: { remote.brightnessPosition }, set: remote.adjustBrightness),
+                   in: 0...100, onEditingChanged: remote.editBrightness) { Text("Brightness") }
+                .accessibilityValue("\(remote.brightnessLevel)%")
+                .padding(.leading, 1)
+                .padding(.trailing, 2.33)
+            Button { model.tap(.brightnessUp) } label: {
+                Image(systemName: "sun.max.fill").frame(width: 45, height: 46).contentShape(Rectangle())
+            }.accessibilityLabel("Brightness up")
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Color(uiColor: .secondaryLabel))
+        .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 11.33))
+        .disabled(!remote.connected || remote.brightness == nil)
     }
 
     private var volumeSlider: some View {
         HStack(spacing: 0) {
             Button { model.tap(.volumeDown) } label: {
                 Image(systemName: "speaker.fill")
-                    .frame(width: 44, height: 52).contentShape(Rectangle())
+                    .frame(width: 44, height: 46).contentShape(Rectangle())
             }
             .accessibilityLabel("Volume down")
             .disabled(remote.adjustingVolume)
-            Slider(value: Binding(get: { Double(remote.volumeLevel) }, set: remote.adjustVolume),
-                   in: 0...100) { Text("Volume") }
+            Slider(value: Binding(get: { remote.volumePosition }, set: remote.adjustVolume),
+                   in: 0...100, onEditingChanged: remote.editVolume) { Text("Volume") }
                 .accessibilityValue("\(remote.volumeLevel)%")
                 .tint(.accentColor)
                 .padding(.leading, 1)
                 .padding(.trailing, 2.33)
             Button { model.tap(.volumeUp) } label: {
                 Image(systemName: "speaker.wave.3.fill")
-                    .frame(width: 45, height: 52).contentShape(Rectangle())
+                    .frame(width: 45, height: 46).contentShape(Rectangle())
             }
             .accessibilityLabel("Volume up")
             .disabled(remote.adjustingVolume)
@@ -206,15 +345,32 @@ struct RootView: View {
         let dimension = min(tile, 42)
         let value = detail(item)
         return HStack(spacing: 14) {
-            SettingsIcon(symbol: symbol, color: color, size: dimension)
+            if item == .actions {
+                Image("ShortcutsApp").resizable()
+                    .frame(width: dimension, height: dimension)
+                    .clipShape(RoundedRectangle(cornerRadius: dimension * 0.235, style: .continuous))
+                    .accessibilityHidden(true)
+            } else {
+                SettingsIcon(symbol: symbol, color: color, size: dimension)
+            }
             let layout = typeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
                 : AnyLayout(HStackLayout(spacing: 10))
             layout {
-                Text(item == .device ? name : item.title).foregroundStyle(.primary)
+                Text(item == .device ? remote.macDisplayName : item.title)
+                    .foregroundStyle(.primary)
                     .lineLimit(typeSize.isAccessibilitySize ? nil : 2).layoutPriority(1)
                 if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
-                if !value.isEmpty {
+                if item == .device && remote.connected && remote.cache?.state.power.onExternalPower == true {
+                    HStack(spacing: 1) {
+                        Image(systemName: "bolt.fill").font(.caption.weight(.bold))
+                            .accessibilityLabel("Connected to power")
+                        Text(value)
+                    }
+                    .foregroundStyle(.secondary)
+                    .fixedSize()
+                    .accessibilityElement(children: .combine)
+                } else if !value.isEmpty {
                     Text(value).foregroundStyle(.secondary).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                         .privacySensitive(item == .wifi)
                 }
@@ -227,11 +383,10 @@ struct RootView: View {
     private func detail(_ item: SettingsItem) -> String {
         let cache = remote.cache
         switch item {
-        case .device: return remote.connected ? String(localized: "Connected") : String(localized: "Offline")
+        case .device: return remote.connected ? (cache?.battery ?? "—") : String(localized: "Offline")
         case .wifi: return cache?.wifi ?? "—"
         case .volume: return cache?.sound ?? "—"
-        case .battery: return cache?.battery ?? "—"
-        case .language: return Locale.current.localizedString(forIdentifier: Bundle.main.preferredLocalizations.first ?? "en") ?? ""
+        case .brightness: return remote.brightness.map { "\($0)%" } ?? "—"
         default: return ""
         }
     }
@@ -254,17 +409,41 @@ private struct DeviceSettings: View {
     let model: RemoteViewModel
     private let remote = SystemController.shared
     @State private var forget = false
+    @State private var screen: ScreenStatus?
+    @State private var reconnecting = false
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         Form {
             Section {
                 if case .awaitingApproval = remote.status { PairingInstructions(code: remote.code) }
                 LabeledContent("Bluetooth", value: model.statusText)
-                if let time = remote.cache?.time { LabeledContent("Last updated") { Text(time, style: .time) } }
-                Button("Reconnect") { model.reconnect() }.disabled(remote.busy)
+                if let time = remote.cache?.time {
+                    LabeledContent("Last updated") { LastUpdate(date: time, showLabel: false) }
+                }
+                Button("Reconnect") {
+                    reconnecting = true
+                    model.reconnect()
+                }
+                .disabled(reconnecting)
+                .task(id: reconnecting) {
+                    guard reconnecting else { return }
+                    try? await Task.sleep(for: .seconds(2))
+                    reconnecting = false
+                }
                 if case .unauthorized = remote.status {
                     Button("Open Settings") { openSettings() }
                 }
+            }
+            Section("Device Status") {
+                LabeledContent("Battery", value: remote.cache?.battery ?? "—")
+                LabeledContent("Power Source", value: localizedMessage(remote.cache?.state.power.rawValue ?? "unknown"))
+                LabeledContent("Screen Lock", value: (remote.connected ? screen?.locked : nil).map {
+                    $0 ? String(localized: "Locked") : String(localized: "Unlocked")
+                } ?? "—")
+                LabeledContent("Display", value: (remote.connected ? screen?.displayOn : nil).map {
+                    $0 ? String(localized: "Awake") : String(localized: "Asleep")
+                } ?? "—")
             }
             Section {
                 Button("Forget Mac", role: .destructive) { forget = true }
@@ -274,7 +453,18 @@ private struct DeviceSettings: View {
                         Text("Remove this phone on the Mac before pairing again. Saved automations will lose access.")
                     }
             }
-        }.navigationTitle("Mac")
+        }
+        .navigationTitle("Mac")
+        .task(id: remote.connected && phase == .active) {
+            screen = nil
+            while remote.connected && phase == .active && !Task.isCancelled {
+                let result = await remote.requestFromUI(.deviceStatus)
+                guard !Task.isCancelled else { return }
+                screen = result.screen
+                guard result.screen != nil else { return }
+                do { try await Task.sleep(for: .seconds(2)) } catch { return }
+            }
+        }
     }
 }
 
@@ -284,23 +474,24 @@ private func openSettings() {
     UIApplication.shared.open(url)
 }
 
-private struct LanguageSettings: View {
+private struct LastUpdate: View {
+    let date: Date
+    var showLabel = true
+
     var body: some View {
-        Form {
-            Section {
-                ForEach(Bundle.main.localizations.filter { $0 != "Base" }.sorted(), id: \.self) { id in
-                    HStack {
-                        Text(Locale(identifier: id).localizedString(forIdentifier: id) ?? id)
-                        Spacer()
-                        if id == Bundle.main.preferredLocalizations.first {
-                            Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityLabel("Selected")
-                        }
-                    }
-                }
-            } footer: {
-                Text("Choose the app language in iPhone Settings. If Language is missing, add another language in Settings → General → Language & Region.")
-            }
-            Button("Open Settings") { openSettings() }
-        }.navigationTitle("Language")
+        TimelineView(.periodic(from: .now, by: 10)) { context in
+            let value = relative(to: context.date)
+            if showLabel { Text("Last updated \(value)") }
+            else { Text(verbatim: value) }
+        }
+    }
+
+    private func relative(to now: Date) -> String {
+        let elapsed = now.timeIntervalSince(date)
+        guard elapsed >= 60 else { return String(localized: "Just now") }
+        let formatter = RelativeDateTimeFormatter()
+        formatter.dateTimeStyle = .numeric
+        formatter.unitsStyle = .full
+        return formatter.localizedString(for: date, relativeTo: now)
     }
 }

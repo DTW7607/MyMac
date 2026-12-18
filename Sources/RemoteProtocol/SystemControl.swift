@@ -257,6 +257,7 @@ public struct MacResult: Codable, Sendable, Equatable {
         self.reason = reason
         self.snapshot = snapshot
     }
+    public static let brightnessUnavailable = MacResult(.failed, "Brightness is unavailable for this display.")
     public static let passwordRequired = MacResult(.failed, "Enter the Wi-Fi password.")
     public static let disconnected = MacResult(.unknown, "Connection lost after sending. Check the Mac before retrying.")
     public static let unauthorized = MacResult(.denied, "Not authorized on this Mac.")

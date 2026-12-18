@@ -43,6 +43,8 @@ struct RootView: View {
     @ScaledMetric(relativeTo: .body) private var tile: CGFloat = 28
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    private var showsBrightness: Bool { remote.connected && remote.brightness != nil }
+
     private let groups: [[SettingsItem]] = [
         [.device], [.volume, .brightness], [.wifi],
         [.trackpad, .remote], [.actions]
@@ -63,7 +65,7 @@ struct RootView: View {
                             if item == .volume {
                                 volumeSlider
                             } else if item == .brightness {
-                                brightnessSlider
+                                if showsBrightness { brightnessSlider }
                             } else {
                                 row(item)
                                     .frame(minHeight: 29)
@@ -72,11 +74,8 @@ struct RootView: View {
                             }
                         }
                     } footer: {
-                        if group.contains(.brightness) && remote.connected {
-                            if let error = remote.brightnessError { Text(error) }
-                            else if remote.screen != nil && remote.brightness == nil {
-                                Text("Brightness is unavailable for this display.")
-                            }
+                        if group.contains(.brightness), showsBrightness, let error = remote.brightnessError {
+                            Text(error)
                         }
                         if group.contains(.volume) && remote.connected {
                             if let error = remote.volumeError {
@@ -205,14 +204,9 @@ struct RootView: View {
         .disabled(!remote.connected || locking || remote.screen?.locked == nil)
     }
 
-    @ViewBuilder private func row(_ item: SettingsItem) -> some View {
-        switch item {
-        case .trackpad, .remote:
-            NavigationLink(value: item) { label(item) }
-                .disabled(!remote.connected)
-        default:
-            NavigationLink(value: item) { label(item) }
-        }
+    private func row(_ item: SettingsItem) -> some View {
+        NavigationLink(value: item) { label(item) }
+            .disabled(item != .device && !remote.connected)
     }
 
     private func changeLock(unlock: Bool) {
@@ -310,7 +304,6 @@ struct RootView: View {
         .buttonStyle(.plain)
         .foregroundStyle(Color(uiColor: .secondaryLabel))
         .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 11.33))
-        .disabled(!remote.connected || remote.brightness == nil)
     }
 
     private var volumeSlider: some View {
@@ -384,7 +377,7 @@ struct RootView: View {
         let cache = remote.cache
         switch item {
         case .device: return remote.connected ? (cache?.battery ?? "—") : String(localized: "Offline")
-        case .wifi: return cache?.wifi ?? "—"
+        case .wifi: return remote.connected ? (cache?.wifi ?? "—") : ""
         case .volume: return cache?.sound ?? "—"
         case .brightness: return remote.brightness.map { "\($0)%" } ?? "—"
         default: return ""

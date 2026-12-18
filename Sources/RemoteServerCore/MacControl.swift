@@ -102,7 +102,7 @@ public final class MacControl: @unchecked Sendable {
             return state
         case .brightness(let percent):
             guard allowed(), let actual = DisplayBrightness.set(percent) else {
-                return MacResult(.failed, "Brightness is unavailable for this display.")
+                return .brightnessUnavailable
             }
             var state = MacResult()
             state.brightness = actual

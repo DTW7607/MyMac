@@ -50,10 +50,8 @@ final class SystemController {
                     self.volumeUpdates = VolumeUpdates()
                     self.volumeError = nil
                     self.screen = nil
-                    self.brightness = nil
                     self.canUnlock = false
-                    self.brightnessError = nil
-                    self.brightnessUpdates = VolumeUpdates()
+                    self.resetBrightness()
                     self.actions = []
                     self.shortcutsLoaded = false
                     self.shortcutsError = nil
@@ -104,7 +102,7 @@ final class SystemController {
             screen = nil
             canUnlock = false
             volumeUpdates = VolumeUpdates()
-            brightnessUpdates = VolumeUpdates()
+            resetBrightness()
         }
         if busy { pendingMode = enabled; return }
         guard !started || foreground != enabled else { return }
@@ -117,7 +115,7 @@ final class SystemController {
     func reconnect() {
         session = UUID()
         volumeUpdates = VolumeUpdates()
-        brightnessUpdates = VolumeUpdates()
+        resetBrightness()
         screen = nil
         canUnlock = false
         transitioning = true
@@ -316,6 +314,12 @@ final class SystemController {
         Task { [session] in await sendLevels(.volume, session: session) }
     }
 
+    private func resetBrightness() {
+        brightness = nil
+        brightnessError = nil
+        brightnessUpdates = VolumeUpdates()
+    }
+
     func adjustBrightness(_ value: Double) {
         guard connected, brightness != nil else { return }
         let old = brightnessUpdates.target
@@ -349,6 +353,9 @@ final class SystemController {
             } else if channel == .volume {
                 volumeError = localizedMessage(result.summary)
                 message = volumeError
+            } else if result == .brightnessUnavailable {
+                resetBrightness()
+                return
             } else {
                 brightnessError = localizedMessage(result.summary)
             }
@@ -371,7 +378,10 @@ final class SystemController {
         guard connected, original == session, !Task.isCancelled else { return }
         screen = result.screen
         canUnlock = result.canUnlock == true
-        if brightnessUpdates.target == nil { brightness = result.brightness }
+        if brightnessUpdates.target == nil {
+            brightness = result.brightness
+            if brightness == nil { brightnessError = nil }
+        }
     }
 
     func perform(_ action: MacAction) {

@@ -82,7 +82,7 @@ struct ShortcutGrid: View {
                         } icon: {
                             glyph(action).foregroundStyle(artwork(action).color)
                         }
-                        .font(.headline).privacySensitive()
+                        .font(.headline).privateInBackground()
                         TextField("Optional text or JSON", text: $input, axis: .vertical)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
                     } footer: {
@@ -104,7 +104,7 @@ struct ShortcutGrid: View {
         .sheet(isPresented: Binding(get: { output != nil }, set: { if !$0 { output = nil } })) {
             NavigationStack {
                 ScrollView {
-                    Text(verbatim: output ?? "").textSelection(.enabled).privacySensitive()
+                    Text(verbatim: output ?? "").textSelection(.enabled).privateInBackground()
                         .frame(maxWidth: .infinity, alignment: .leading).padding()
                 }
                 .navigationTitle("Result")
@@ -168,7 +168,7 @@ struct ShortcutGrid: View {
             .padding(7)
             .foregroundStyle(.white)
         }
-        .privacySensitive()
+        .privateInBackground()
     }
 
     @ViewBuilder private func glyph(_ action: ActionReference) -> some View {

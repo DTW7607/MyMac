@@ -20,7 +20,7 @@ struct KeyboardSurface: View {
                 HStack(spacing: 8) {
                     LiveTextField(model: model, isFocused: $focused, composing: $composing)
                         .frame(minHeight: 48)
-                        .privacySensitive()
+                        .privateInBackground()
                     Button(action: model.sendText) {
                         Image(systemName: "return")
                             .font(.body.weight(.semibold))

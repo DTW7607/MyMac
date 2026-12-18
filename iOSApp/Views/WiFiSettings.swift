@@ -147,7 +147,7 @@ struct WiFiSettings: View {
                         else if hotspot { Image(systemName: "personalhotspot").foregroundStyle(.tint) }
                         else { Color.clear }
                     }.frame(width: 18, height: 20).accessibilityHidden(true)
-                    Text(verbatim: ssid).foregroundStyle(.primary).privacySensitive()
+                    Text(verbatim: ssid).foregroundStyle(.primary).privateInBackground()
                     Spacer(minLength: 0)
                     if let scan {
                         if scan.security != "open" {
@@ -294,7 +294,7 @@ extension View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                     .dynamicTypeSize(...DynamicTypeSize.large)
-                    .privacySensitive()
+                    .privateInBackground()
                     .accessibilityElement(children: .combine)
                 }
             }

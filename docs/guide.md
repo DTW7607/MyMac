@@ -53,6 +53,13 @@ shortcuts and its authorized scripts while locked after the first unlock followi
   Siri response cards. When Siri accepts an action and closes without
   a reply, the phone dismisses the empty field without retrying. For visual
   or spoken-only results, check the Mac.
+  Opening Control Center pauses dictation and keeps the draft. During a BLE
+  reconnect, you can keep typing. Send becomes available again after the same
+  Mac authenticates and its controls refresh. A question still waiting to be
+  sent returns to the field if it is empty. If you have started another draft,
+  the previous question stays above it. If a submitted question loses its reply,
+  check the Mac before sending again. MyMac never resends the question for you.
+  Dismissing the field, backgrounding the app or changing Macs clears the conversation.
 - In **Shortcuts**, filter by name using the search field below the title.
   Tap a card to run it immediately without input.
   Tap its ellipsis for optional text or JSON and an explicit Run button.
@@ -207,6 +214,15 @@ xcodebuild -project MyMac.xcodeproj -scheme MyMac-watchOS \
   -configuration Debug -destination 'generic/platform=watchOS Simulator' -derivedDataPath .build/dd -quiet build
 open .build/dd/Build/Products/Debug/MyMac.app
 ```
+
+For intermittent BLE loss, compare the iPhone `client` and Mac `server` events
+under `com.altay.lazyremote` in Console. On the iPhone check the link duration,
+foreground/background state, initial RSSI sample, write limits, system retry
+flag and time to fresh approval. On the Mac compare subscription duration, time
+since the last write, pending notifications and whether a request was executing.
+Compare the timestamps with the Mac's `bluetoothd` connection events. A server
+unsubscribe alone does not tell you which side ended the link. Keep typed text
+and response content out of diagnostics.
 
 `swift test` covers the package targets; filter by target, class, or
 `ClassName/testMethodName`. There is no configured lint command.

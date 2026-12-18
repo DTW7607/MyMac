@@ -1,3 +1,4 @@
+import RemoteClientCore
 import RemoteProtocol
 import SwiftUI
 
@@ -8,36 +9,35 @@ struct SiriPanel: ViewModifier {
     private let remote = SystemController.shared
     @Environment(\.scenePhase) private var phase
     @Environment(\.verticalSizeClass) private var height
-    @State private var draft = ""
+    @State private var conversation = SiriConversation()
     @State private var dictation = SiriDictation()
-    @State private var question = ""
-    @State private var answer = ""
-    @State private var error: String?
-    @State private var truncated = false
-    @State private var sending = false
     @State private var opening: Task<Void, Never>?
     @State private var request: Task<Void, Never>?
     @State private var session: UUID?
 
-    private var prompt: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var draft: String { conversation.draft }
+    private var canUseMac: Bool {
+        enabled && phase == .active && remote.approvedMac != nil && remote.recovery.mac == nil
+    }
     private var canSend: Bool {
-        active && enabled && !sending && remote.connected && !prompt.isEmpty && prompt.utf8.count <= 1024
+        active && canUseMac && conversation.canPrepare(on: remote.approvedMac)
     }
 
     func body(content: Content) -> some View {
         content
             .background(SearchSession(active: $active, dictation: dictation, empty: draft.isEmpty))
             .background {
-                SiriAccessories(enabled: enabled && !sending, listening: dictation.listening,
+                SiriAccessories(enabled: canUseMac && !conversation.sending, listening: dictation.listening,
                             empty: draft.isEmpty, action: toggleVoice)
             }
             .safeAreaInset(edge: .bottom) {
                 if active {
                     VStack(alignment: .trailing, spacing: 8) {
-                        if sending || !answer.isEmpty || error != nil || dictation.error != nil || prompt.utf8.count > 1024 {
+                        if remote.reconnecting || conversation.sending || !conversation.answer.isEmpty
+                            || conversation.error != nil || dictation.error != nil || conversation.prompt.utf8.count > 1024 {
                             response
                         }
-                        if !draft.isEmpty && (dictation.listening || canSend) {
+                        if !draft.isEmpty && (dictation.listening || conversation.hasSendableDraft) {
                             Button {
                                 if dictation.listening { dictation.stop() } else { send() }
                             } label: {
@@ -47,13 +47,18 @@ struct SiriPanel: ViewModifier {
                                     .background(.blue, in: Circle()).foregroundStyle(.white)
                             }
                             .accessibilityLabel(dictation.listening ? Text("Stop Dictation") : Text("Ask Siri"))
+                            .disabled(!dictation.listening && !canSend)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .trailing)
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 6)
                 }
             }
-            .searchable(text: $draft, prompt: "Type to Siri")
+            .searchable(text: Binding(get: { draft }, set: { value in
+                // A system overlay can temporarily dismiss the search field.
+                if phase == .active || !value.isEmpty { conversation.draft = value }
+            }), prompt: "Type to Siri")
             .searchDictationBehavior(.inline(activation: .onSelect))
             .onSubmit(of: .search, send)
             .onChange(of: active) {
@@ -63,7 +68,23 @@ struct SiriPanel: ViewModifier {
                 if draft.isEmpty && dictation.listening { dictation.stop() }
             }
             .onChange(of: phase) {
-                if phase == .background || (phase == .inactive && !dictation.authorizing) { active = false }
+                if phase == .background {
+                    active = false
+                } else if phase == .inactive {
+                    if !dictation.authorizing { dictation.stop() }
+                    opening?.cancel()
+                    opening = nil
+                    if conversation.resignActive() { request?.cancel() }
+                }
+            }
+            .onChange(of: remote.session) {
+                guard active else { return }
+                cancelTasks()
+                session = nil
+                conversation.interrupt()
+            }
+            .onChange(of: remote.approvedMac ?? remote.recovery.mac) { _, mac in
+                if active && mac != conversation.mac { active = false }
             }
             .onChange(of: enabled) { if !enabled { active = false } }
             .onDisappear { active = false; close() }
@@ -74,89 +95,98 @@ struct SiriPanel: ViewModifier {
             dictation.stop()
             return
         }
-        guard enabled, !sending, draft.isEmpty else { return }
+        guard canUseMac, !conversation.sending, draft.isEmpty else { return }
         active = true
-        error = nil
-        answer = ""
-        dictation.start { draft = $0 }
+        conversation.clearReply()
+        dictation.start { conversation.draft = $0 }
     }
 
     private var response: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 8) {
-                if !question.isEmpty {
-                    Text(verbatim: question).font(.subheadline).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: height == .compact ? 6 : 10) {
+                if !conversation.question.isEmpty {
+                    Text(verbatim: conversation.question)
+                        .font(.subheadline.weight(.medium))
+                        .textSelection(.enabled)
+                    Divider()
                 }
-                if !answer.isEmpty {
-                    Text(verbatim: answer).textSelection(.enabled)
-                    if truncated { Text("See the full reply on your Mac.").foregroundStyle(.secondary) }
+                if !conversation.answer.isEmpty {
+                    Text(verbatim: conversation.answer)
+                        .font(.body)
+                        .textSelection(.enabled)
+                    if conversation.truncated {
+                        Text("See the full reply on your Mac.").font(.footnote)
+                    }
                 }
-                if sending { ProgressView("Waiting for Siri…") }
-                if let message = dictation.error ?? error { Text(verbatim: message) }
-                if prompt.utf8.count > 1024 { Text("Input is too long.") }
+                if remote.reconnecting || conversation.sending {
+                    HStack(spacing: 10) {
+                        ProgressView().controlSize(.small).tint(.primary).accessibilityHidden(true)
+                        if remote.reconnecting { Text("Reconnecting…") }
+                        else { Text("Waiting for Siri…") }
+                    }
+                    .font(.body.weight(.medium))
+                }
+                if let message = dictation.error ?? conversation.error.map(localizedMessage) { Text(verbatim: message) }
+                if conversation.prompt.utf8.count > 1024 { Text("Input is too long.") }
             }
+            .foregroundStyle(.primary)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(16)
+            .padding(.horizontal, 16)
+            .padding(.vertical, height == .compact ? 8 : 16)
         }
         .scrollBounceBehavior(.basedOnSize)
         .frame(maxHeight: height == .compact ? 80 : 205)
         .fixedSize(horizontal: false, vertical: true)
-        .background(.thickMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .privacySensitive()
+        .searchResultsGlass()
+        .privateInBackground()
     }
 
     private func open() {
-        guard session == nil, enabled else { return }
-        session = remote.session
+        guard canUseMac, let mac = remote.approvedMac else { active = false; return }
+        conversation.begin(on: mac)
+        let original = remote.session
+        session = original
         opening = Task {
             let result = await remote.requestFromUI(.openSiri)
-            guard !Task.isCancelled, session == remote.session else { return }
+            guard !Task.isCancelled, original == remote.session else { return }
             opening = nil
-            if result.status != .completed && !sending { error = localizedMessage(result.summary) }
+            if result.status != .completed && !conversation.sending && result != .disconnected {
+                conversation.error = result.summary
+            }
         }
     }
 
-    private func close() {
+    private func cancelTasks() {
         dictation.stop()
         opening?.cancel()
         opening = nil
         request?.cancel()
         request = nil
+    }
+
+    private func close() {
+        cancelTasks()
         if session == remote.session { remote.client.dismissSiri() }
         session = nil
-        sending = false
-        draft = ""
-        answer = ""
-        question = ""
-        error = nil
+        conversation = SiriConversation()
     }
 
     private func send() {
-        guard canSend, session == remote.session else { return }
+        guard canSend, let text = conversation.prepare(on: remote.approvedMac) else { return }
         dictation.stop()
-        let text = prompt
-        question = text
-        draft = ""
-        answer = ""
-        error = nil
-        sending = true
+        let original = remote.session
+        // After a reconnect only an explicit send starts another Mac session.
+        session = original
         request = Task {
             await opening?.value
-            guard !Task.isCancelled, active, enabled, session == remote.session else { return }
-            let result = await remote.requestFromUI(.askSiri(text: text))
-            guard !Task.isCancelled, session == remote.session else { return }
-            sending = false
-            if result.status == .completed, let output = result.output {
-                answer = output
-                truncated = result.truncated == true
-            } else if result.status == .sent {
-                // Siri closed its UI after accepting an action. Don't imply
-                // failure, replay it, or erase a new question being composed.
-                if draft.isEmpty { active = false }
-                question = ""
-            } else {
-                error = localizedMessage(result.summary)
+            guard !Task.isCancelled, active, original == remote.session else { return }
+            let result = await remote.requestFromUI(.askSiri(text: text)) {
+                conversation.submit(on: remote.approvedMac)
             }
+            guard !Task.isCancelled, original == remote.session else { return }
+            request = nil
+            conversation.finish(result)
+            if result.status == .sent && draft.isEmpty { active = false }
         }
     }
 }
@@ -165,17 +195,19 @@ private struct SearchSession: View {
     @Binding var active: Bool
     let dictation: SiriDictation
     let empty: Bool
+    @Environment(\.scenePhase) private var phase
     @Environment(\.isSearching) private var isSearching
     @Environment(\.dismissSearch) private var dismissSearch
 
     var body: some View {
         Color.clear
             .onChange(of: dictation.listening) {
-                if !dictation.listening && !isSearching && dictation.error == nil && empty {
+                if phase == .active && !dictation.listening && !isSearching && dictation.error == nil && empty {
                     active = false
                 }
             }
             .onChange(of: isSearching) {
+                guard phase == .active else { return }
                 if isSearching { dictation.stop() }
                 active = isSearching
             }

@@ -43,7 +43,7 @@ struct RootView: View {
     @ScaledMetric(relativeTo: .body) private var tile: CGFloat = 28
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    private var showsBrightness: Bool { remote.connected && remote.brightness != nil }
+    private var showsBrightness: Bool { remote.brightness != nil || remote.recovery.brightness != nil }
 
     private let groups: [[SettingsItem]] = [
         [.device], [.volume, .brightness], [.wifi],
@@ -84,7 +84,7 @@ struct RootView: View {
                                 Text("This audio output has no adjustable volume.")
                             }
                         }
-                        if group.first == .device && !remote.connected {
+                        if group.first == .device && !remote.connected && !remote.reconnecting {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(model.statusText)
                                 if let date = remote.cache?.time {
@@ -103,14 +103,19 @@ struct RootView: View {
                 remote.editVolume(false)
                 remote.editBrightness(false)
             }
+            .blur(radius: siri ? 8 : 0)
+            .accessibilityHidden(siri)
             .overlay {
                 if siri {
-                    Color.clear.contentShape(Rectangle()).ignoresSafeArea()
+                    InputBackdrop()
+                        .ignoresSafeArea(.container)
+                        .contentShape(.rect)
                         .onTapGesture { siri = false }
                         .accessibilityHidden(true)
                 }
             }
-            .modifier(SiriPanel(active: $siri, enabled: remote.connected && !locked && !locking))
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: siri)
+            .modifier(SiriPanel(active: $siri, enabled: !locked && !locking))
             .toolbar {
                 if #available(iOS 26.0, *) {
                     ToolbarItem(placement: .bottomBar) {
@@ -162,7 +167,11 @@ struct RootView: View {
             screenTask?.cancel()
             lastUnlock = nil
             overlay = nil
-            siri = false
+        }
+        .task(id: siri && remote.connected && phase == .active ? remote.session : nil) {
+            if siri && remote.connected && phase == .active && remote.recovery.mac != nil {
+                await remote.refreshDisplay()
+            }
         }
         .task(id: remote.connected && phase == .active ? remote.session : nil, priority: .utility) {
             if remote.connected && phase == .active { await remote.prepareShortcutsAtLaunch() }
@@ -292,9 +301,10 @@ struct RootView: View {
             Button { model.tap(.brightnessDown) } label: {
                 Image(systemName: "sun.min.fill").frame(width: 44, height: 46).contentShape(Rectangle())
             }.accessibilityLabel("Brightness down")
-            Slider(value: Binding(get: { remote.brightnessPosition }, set: remote.adjustBrightness),
+            Slider(value: Binding(get: { remote.recovery.brightness.map(Double.init) ?? remote.brightnessPosition },
+                                  set: remote.adjustBrightness),
                    in: 0...100, onEditingChanged: remote.editBrightness) { Text("Brightness") }
-                .accessibilityValue("\(remote.brightnessLevel)%")
+                .accessibilityValue("\(remote.recovery.brightness ?? remote.brightnessLevel)%")
                 .padding(.leading, 1)
                 .padding(.trailing, 2.33)
             Button { model.tap(.brightnessUp) } label: {
@@ -304,6 +314,7 @@ struct RootView: View {
         .buttonStyle(.plain)
         .foregroundStyle(Color(uiColor: .secondaryLabel))
         .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 11.33))
+        .disabled(!remote.connected || remote.brightness == nil)
     }
 
     private var volumeSlider: some View {
@@ -365,7 +376,7 @@ struct RootView: View {
                     .accessibilityElement(children: .combine)
                 } else if !value.isEmpty {
                     Text(value).foregroundStyle(.secondary).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-                        .privacySensitive(item == .wifi)
+                        .privateInBackground(item == .wifi)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -376,8 +387,10 @@ struct RootView: View {
     private func detail(_ item: SettingsItem) -> String {
         let cache = remote.cache
         switch item {
-        case .device: return remote.connected ? (cache?.battery ?? "—") : String(localized: "Offline")
-        case .wifi: return remote.connected ? (cache?.wifi ?? "—") : ""
+        case .device:
+            if remote.reconnecting { return String(localized: "Reconnecting…") }
+            return remote.connected ? (cache?.battery ?? "—") : String(localized: "Offline")
+        case .wifi: return remote.connected || remote.reconnecting ? (cache?.wifi ?? "—") : ""
         case .volume: return cache?.sound ?? "—"
         case .brightness: return remote.brightness.map { "\($0)%" } ?? "—"
         default: return ""

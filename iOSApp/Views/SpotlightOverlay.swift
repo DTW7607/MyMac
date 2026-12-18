@@ -125,6 +125,13 @@ struct SpotlightOverlay: View {
 }
 
 extension View {
+    func searchResultsGlass() -> some View {
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        return searchGlass(in: shape)
+            .clipShape(shape)
+            .shadow(color: .black.opacity(0.12), radius: 15, y: 6)
+    }
+
     @ViewBuilder func searchGlass<S: Shape>(in shape: S) -> some View {
         if #available(iOS 26, *) {
             glassEffect(.regular, in: shape)
@@ -151,9 +158,7 @@ private struct ResultsCard: View {
         .scrollBounceBehavior(.basedOnSize)
         .frame(maxHeight: maxHeight)
         .fixedSize(horizontal: false, vertical: true)
-        .searchGlass(in: RoundedRectangle(cornerRadius: 22))
-        .clipShape(RoundedRectangle(cornerRadius: 22))
-        .shadow(color: .black.opacity(0.12), radius: 15, y: 6)
+        .searchResultsGlass()
     }
 }
 

@@ -37,7 +37,7 @@ struct NetworkEditor: View {
                         .padding(.bottom, 48)
                     VStack(alignment: .leading, spacing: 3) {
                         Group {
-                            if let network { Text("Join “\(network)”").privacySensitive() }
+                            if let network { Text("Join “\(network)”").privateInBackground() }
                             else { Text("Join Wi-Fi on Mac") }
                         }
                         .font(.title2.bold())

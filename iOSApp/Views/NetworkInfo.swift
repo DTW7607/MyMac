@@ -80,7 +80,7 @@ struct NetworkInfo: View {
         if let address = info.wifiAddress {
             Section {
                 LabeledContent("Wi-Fi Address", value: address)
-                    .privacySensitive().textSelection(.enabled)
+                    .privateInBackground().textSelection(.enabled)
             } footer: {
                 Text("Manage Auto-Join, private addresses and saved networks in Wi-Fi settings on your Mac.")
             }
@@ -99,7 +99,7 @@ struct NetworkInfo: View {
                 if let subnet = info.subnet { LabeledContent("Subnet Mask", value: subnet) }
                 if let router = info.router { LabeledContent("Router", value: router) }
             }
-            .privacySensitive().textSelection(.enabled)
+            .privateInBackground().textSelection(.enabled)
         }
         if info.ipv6?.isEmpty == false || info.ipv6Router != nil {
             Section("IPv6 Address") {
@@ -117,7 +117,7 @@ struct NetworkInfo: View {
                     LabeledContent("Router", value: router).textSelection(.enabled)
                 }
             }
-            .privacySensitive()
+            .privateInBackground()
         }
         if let servers = info.dns, !servers.isEmpty {
             Section("DNS") {
@@ -141,7 +141,7 @@ struct NetworkInfo: View {
 
     private func addressList(_ addresses: [String]) -> some View {
         List(addresses.indices, id: \.self) { index in
-            Text(verbatim: addresses[index]).privacySensitive().textSelection(.enabled)
+            Text(verbatim: addresses[index]).privateInBackground().textSelection(.enabled)
         }
     }
 

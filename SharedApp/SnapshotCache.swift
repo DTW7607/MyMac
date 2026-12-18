@@ -5,18 +5,30 @@ struct SnapshotCache: Codable, Sendable {
     let name: String
     let state: MacSnapshot
     let time: Date
-    // Mac sends an authenticated heartbeat at least once every five minutes.
-    // An older cache without this field is offline until a new snapshot arrives.
-    var onlineUntil: Date?
+    let locked: Bool?
 
-    static func received(name: String, state: MacSnapshot, at date: Date = .now) -> Self {
-        Self(name: name, state: state, time: date, onlineUntil: date.addingTimeInterval(360))
+    // A volume-only change still updates app controls, but needs no widget reload.
+    func hasSameWidgetContent(as other: Self) -> Bool {
+        name == other.name && locked == other.locked &&
+        state.wifi == other.state.wifi && state.ssid == other.state.ssid &&
+        state.battery == other.state.battery && state.power == other.state.power
     }
 
-    func isOnline(at date: Date) -> Bool {
-        guard let onlineUntil else { return false }
-        return date >= time && date < onlineUntil
+    var lockText: String {
+        switch locked {
+        case true: String(localized: "Locked")
+        case false: String(localized: "Unlocked")
+        case nil: String(localized: "Lock unknown")
+        }
     }
+    var lockIcon: String {
+        switch locked {
+        case true: "lock.fill"
+        case false: "lock.open.fill"
+        case nil: "questionmark.circle"
+        }
+    }
+    var wifiIcon: String { state.wifi == false ? "wifi.slash" : "wifi" }
 
     var wifi: String {
         if state.wifi == false { return String(localized: "Wi-Fi Off") }

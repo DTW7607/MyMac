@@ -21,12 +21,8 @@ enum IntentDiagnostics {
                 let initial = status.value
                 let cached = SystemController.shared.cache
                 let actual = cached?.state
-                if var value = cached {
-                    report["widgetOnline"] = String(value.isOnline(at: .now))
-                    report["widgetExpires"] = String(!value.isOnline(at: value.time.addingTimeInterval(360)))
-                    value.onlineUntil = nil
-                    report["widgetDisconnect"] = String(!value.isOnline(at: .now))
-                }
+                report["widgetLock"] = String(initial?.locked != nil && initial?.locked == cached?.locked
+                    && SnapshotCache.latest?.locked == cached?.locked)
                 report["status"] = String(initial?.success == true)
                 report["snapshot"] = String(actual != nil && initial?.volume == actual?.volume
                     && initial?.battery == actual?.battery && initial?.wifiName == actual?.ssid

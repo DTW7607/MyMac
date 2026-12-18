@@ -3061,23 +3061,6 @@
         }
       }
     },
-    "Last Wi-Fi, volume and battery reading from your Mac.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Last Wi-Fi, volume and battery reading from your Mac."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "查看 Mac 最近一次同步的无线网络、音量和电量。"
-          }
-        }
-      }
-    },
     "Last updated": {
       "extractionState": "manual",
       "localizations": {
@@ -3312,6 +3295,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "锁定此 Mac 的屏幕？"
+          }
+        }
+      }
+    },
+    "Lock unknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lock unknown"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "锁屏状态未知"
           }
         }
       }
@@ -7562,6 +7562,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "是"
+          }
+        }
+      }
+    },
+    "Your Mac’s last reported Wi-Fi, screen lock and battery status.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Mac’s last reported Wi-Fi, screen lock and battery status."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看 Mac 最近一次同步的无线网络、锁屏状态和电量。"
           }
         }
       }

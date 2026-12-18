@@ -436,7 +436,7 @@ a panel that remains open has unknown outcome. No widget or history storage.
 
 The interactive controls marker adds four phone-only tag 15 requests. All
 existing encoding, authorization, size and replay checks still apply. Older
-peers get no new fields. No new data is added to snapshots or widget storage.
+peers get no new fields. The tag 17 snapshot format is unchanged.
 
 - `displayControls` returns screen state, optional 0–100 brightness and
   `canUnlock` for that peer. Without the marker use the previous status
@@ -530,8 +530,12 @@ acknowledges event posting. Losing a pending receipt leaves the outcome unknown.
 
 The Mac samples status once a second while scoped peers are approved. Push
 changes and a 300-second refresh when the peer is idle with no queued
-notifications. Clients cache only the last snapshot, Mac name and timestamp
-in their local widget group. A received revocation or Forget clears the cache.
+notifications. Clients cache the last snapshot, Mac name, snapshot timestamp
+and optional lock state in their local widget group. The lock value comes
+from a separate authenticated screen reading or confirmed unlock, never
+from a lock dispatch receipt. It is for display only and is not part of tag 17.
+No display power or unlock authorization is cached in the widget group.
+A received revocation or Forget clears the cache.
 An offline device may retain the last reading. No password, script input,
 command output or key is placed in the widget group.
 

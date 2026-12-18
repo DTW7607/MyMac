@@ -19,6 +19,7 @@ struct MyMacApp: App {
 }
 
 struct WatchPanel: View {
+    @Environment(\.scenePhase) private var phase
     let remote: SystemController
     @State private var forgetting = false
 
@@ -74,6 +75,9 @@ struct WatchPanel: View {
                 Button("Forget Mac", role: .destructive) { forgetting = true }.disabled(remote.adjustingVolume)
             }
             .navigationTitle("MyMac")
+            .task(id: remote.connected && phase == .active) {
+                if remote.connected && phase == .active { _ = await remote.requestFromUI(.deviceStatus) }
+            }
             .disabled(remote.busy && !remote.adjustingVolume)
             .confirmationDialog("Forget Mac?", isPresented: $forgetting) {
                 Button("Forget Mac", role: .destructive) { remote.client.forgetMac() }

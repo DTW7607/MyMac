@@ -86,11 +86,12 @@ shortcuts and its authorized scripts while locked after the first unlock followi
   Manage saved networks in macOS System Settings. MyMac no longer
   reads or updates its old preset store. Existing data is left untouched.
 - Add **Mac Status** to the iPhone home screen or a rectangular watch face
-  slot. Each device caches its own last reading. The phone widget shows
-  volume and battery rings. The green dot next to the Mac name requires a
-  connected session and a snapshot less than six minutes old. A disconnect
-  clears the dot and leaves the last values dimmed. Bluetooth delivery and
-  WidgetKit refresh can be delayed. The watch keeps its timestamp.
+  slot. Each widget emphasizes the Wi-Fi name or power state and shows
+  battery and the last reported screen lock state. The medium phone widget
+  also names the Mac. The watch keeps the snapshot time. Lock state comes
+  from separate status reads and can be older than the network reading.
+  A lock request alone cannot confirm it. Each device caches its own
+  readings, and Bluetooth delivery and WidgetKit refresh can be delayed.
 - On the watch, use lock, volume, Wi-Fi power, **Known Networks** or
   **Actions** to run a shortcut or approved script without dynamic input.
   Scanning all networks and joining new networks require the phone.

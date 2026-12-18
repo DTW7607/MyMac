@@ -12,10 +12,9 @@ struct StatusProvider: TimelineProvider {
         var state = MacSnapshot()
         state.wifi = true
         state.ssid = "Home"
-        state.volume = 30
         state.battery = 85
         state.power = .charging
-        let preview = SnapshotCache.received(name: "MacBook Air", state: state)
+        let preview = SnapshotCache(name: "MacBook Air", state: state, time: .now, locked: true)
         return StatusEntry(date: preview.time, value: preview)
     }
 
@@ -25,14 +24,6 @@ struct StatusProvider: TimelineProvider {
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<StatusEntry>) -> Void) {
         let current = StatusEntry(value: SnapshotCache.latest)
-        #if os(iOS)
-        if let value = current.value, let expires = value.onlineUntil, value.isOnline(at: current.date) {
-            // The second entry clears the dot even when the app never sends a disconnect.
-            let stale = StatusEntry(date: expires, value: value)
-            completion(Timeline(entries: [current, stale], policy: .atEnd))
-            return
-        }
-        #endif
         completion(Timeline(entries: [current], policy: .after(current.date.addingTimeInterval(900))))
     }
 }
@@ -45,14 +36,18 @@ struct StatusWidgetView: View {
         Group {
             if let value = entry.value {
                 #if os(iOS)
-                PhoneStatusFace(value: value, date: entry.date, medium: family == .systemMedium)
+                PhoneStatusFace(value: value, medium: family == .systemMedium)
                 #else
                 VStack(alignment: .leading, spacing: 4) {
-                    Label(value.wifi, systemImage: "wifi").privacySensitive().lineLimit(1)
+                    Label(value.wifi, systemImage: value.wifiIcon)
+                        .font(.headline).privacySensitive().lineLimit(1).truncationMode(.middle)
                     HStack {
-                        Label(value.sound, systemImage: "speaker.wave.2")
+                        Label(value.lockText, systemImage: value.lockIcon)
+                            .privacySensitive()
+                            .accessibilityLabel("Screen Lock")
+                            .accessibilityValue(Text(verbatim: value.lockText))
                         Label(value.battery, systemImage: value.powerIcon)
-                    }.minimumScaleFactor(0.65)
+                    }.lineLimit(1).minimumScaleFactor(0.65)
                     HStack {
                         Image(systemName: "clock")
                         Text(value.time, style: .relative)
@@ -78,7 +73,7 @@ struct StatusWidget: Widget {
             StatusWidgetView(entry: entry)
         }
         .configurationDisplayName("Mac Status")
-        .description("Last Wi-Fi, volume and battery reading from your Mac.")
+        .description("Your Mac’s last reported Wi-Fi, screen lock and battery status.")
         #if os(iOS)
         .supportedFamilies([.systemSmall, .systemMedium])
         #else

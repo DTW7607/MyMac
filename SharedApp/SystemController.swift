@@ -10,7 +10,10 @@ final class SystemController {
     let client = RemoteClient()
     var status: RemoteClient.Status = .stopped
     var code: String?
-    var cache = SnapshotCache.latest
+    private(set) var cache = SnapshotCache.latest
+    // Screen readings arrive separately from the regular status stream.
+    // Never reuse a persisted reading for a new connection or to enable controls.
+    private var sessionLock: Bool?
     var actions: [ActionReference] = []
     private(set) var artworkCache = ShortcutArtworkCache()
     private(set) var shortcutsLoaded = false
@@ -61,10 +64,7 @@ final class SystemController {
                     self.actions = []
                     self.shortcutsLoaded = false
                     self.shortcutsError = nil
-                    if self.cache?.onlineUntil != nil {
-                        self.cache?.onlineUntil = nil
-                        self.publishCache()
-                    }
+                    self.sessionLock = nil
                 }
                 self.statusChanged?(value)
             }
@@ -87,25 +87,37 @@ final class SystemController {
     private func update(_ state: MacSnapshot?) {
         if let state {
             guard case .connected(let name) = status else { return }
-            cache = SnapshotCache.received(name: name, state: state)
+            let next = SnapshotCache(name: name, state: state, time: .now, locked: sessionLock)
+            let changed = cache?.hasSameWidgetContent(as: next) != true
+            cache = next
+            if changed || !adjustingVolume { publishCache(reload: changed) }
         } else {
             cache = nil
+            sessionLock = nil
             authenticatedMac = nil
             recovery = ConnectionRecovery()
             artworkCache.forget()
             #if os(iOS)
             preparedMac = nil
             #endif
+            publishCache(reload: true)
         }
-        // Dragging can produce several snapshots per second. Publish the
-        // settled level to WidgetKit once the last write completes.
-        if state != nil && adjustingVolume { return }
-        publishCache()
     }
 
-    private func publishCache() {
+    private func publishCache(reload: Bool) {
         SnapshotCache.latest = cache
-        WidgetCenter.shared.reloadTimelines(ofKind: "MacStatus")
+        if reload { WidgetCenter.shared.reloadTimelines(ofKind: "MacStatus") }
+    }
+
+    private func updateWidgetLock(_ locked: Bool?, snapshot: MacSnapshot? = nil) {
+        sessionLock = locked
+        if let snapshot {
+            update(snapshot)
+        } else if let current = cache, current.locked != locked,
+                  case .connected(let name) = status, current.name == name {
+            cache = SnapshotCache(name: name, state: current.state, time: current.time, locked: locked)
+            publishCache(reload: true)
+        }
     }
 
     func active(_ enabled: Bool) {
@@ -211,7 +223,16 @@ final class SystemController {
             }
             result.actions = all.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         }
-        if let state = result.snapshot { update(state) }
+        if requestSession == session, connected {
+            if result.status == .completed, let screen = result.screen {
+                updateWidgetLock(screen.locked, snapshot: result.snapshot)
+            } else if action == .lock && result.status == .sent {
+                // Posting a lock event does not confirm the resulting state.
+                updateWidgetLock(nil)
+            } else if let state = result.snapshot {
+                update(state)
+            }
+        }
         if let list = result.actions {
             if actions != list && (result.reason == nil || actions.isEmpty) { actions = list }
             if action == .actions && result.reason == nil && result.status == .completed {
@@ -376,7 +397,7 @@ final class SystemController {
                 brightnessError = localizedMessage(result.summary)
             }
             if self[keyPath: updates].finish(actual: actual) == nil {
-                if channel == .volume { publishCache() }
+                if channel == .volume { publishCache(reload: false) }
                 return
             }
         }
@@ -386,6 +407,7 @@ final class SystemController {
     // The next display poll will supply a fresh display power reading.
     func recordConfirmedUnlock() {
         screen = ScreenStatus(locked: false, displayOn: nil)
+        updateWidgetLock(false)
     }
 
     func refreshDisplay() async {
@@ -403,8 +425,15 @@ final class SystemController {
 
     func perform(_ action: MacAction) {
         Task {
+            let original = session
             let response = await request(action)
             message = response.output ?? localizedMessage(response.summary)
+            // The watch has no display polling loop like the phone’s home screen.
+            if action == .lock && response.status == .sent {
+                try? await Task.sleep(for: .milliseconds(500))
+                guard session == original, connected, foreground, !controlsBusy, !Task.isCancelled else { return }
+                _ = await requestFromUI(.deviceStatus)
+            }
         }
     }
 }

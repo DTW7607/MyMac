@@ -104,6 +104,7 @@ final class ServerViewModel {
         UserDefaults.standard.register(defaults: [Self.enabledKey: true])
         enabled = UserDefaults.standard.bool(forKey: Self.enabledKey)
 
+        server.onSlider = { channel, percent in SystemHUD.show(channel, percent: percent) }
         server.onStatus = { [weak self] status in
             // RemoteServer always reports on the main queue.
             MainActor.assumeIsolated { self?.status = status }
@@ -200,16 +201,17 @@ final class ServerViewModel {
     }
 
     private func observeSystemEvents() {
+        for (event, active) in [("com.apple.screensaver.didstart", true), ("com.apple.screensaver.didstop", false)] {
+            DistributedNotificationCenter.default().addObserver(
+                forName: Notification.Name(event), object: nil, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.control.screenSaverChanged(active: active) }
+            }
+        }
         NotificationCenter.default.addObserver(
             forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.permissions.refresh() }
-        }
-        NotificationCenter.default.addObserver(
-            forName: MacControl.volumeFeedback, object: nil, queue: .main
-        ) { note in
-            guard let level = note.object as? Int else { return }
-            MainActor.assumeIsolated { VolumeIndicator.shared.show(level) }
         }
         // Sleep tears the listener down, so rebuild it rather than reporting a dead port.
         NSWorkspace.shared.notificationCenter.addObserver(

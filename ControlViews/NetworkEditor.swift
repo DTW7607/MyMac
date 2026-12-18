@@ -37,7 +37,7 @@ struct NetworkEditor: View {
                         .padding(.bottom, 48)
                     VStack(alignment: .leading, spacing: 3) {
                         Group {
-                            if let network { Text("Join “\(network)”").privacySensitive() }
+                            if let network { Text("Join “\(network)”").privateInBackground() }
                             else { Text("Join Wi-Fi on Mac") }
                         }
                         .font(.title2.bold())
@@ -99,7 +99,7 @@ struct NetworkEditor: View {
             .autocorrectionDisabled()
             .submitLabel(.join)
             .onSubmit(send)
-            .navigationBarTitleDisplayMode(.inline)
+            .macWiFiTitle(Text("Wi-Fi"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly).disabled(saving)
@@ -127,7 +127,7 @@ struct NetworkEditor: View {
         Task {
             let result = await perform(action)
             saving = false
-            if result.status == .completed { dismiss(); return }
+            if result.status == .completed || result.status == .sent { dismiss(); return }
             if result == .passwordRequired && !secured {
                 needsPassword = true
             } else {

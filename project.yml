@@ -36,6 +36,9 @@ targets:
         CFBundleShortVersionString: "2.2"
         CFBundleVersion: "18"
         LazyStatusGroup: $(LAZY_STATUS_GROUP)
+        NSMicrophoneUsageDescription: Use the microphone to dictate a question on this iPhone.
+        NSSpeechRecognitionUsageDescription: Convert speech to editable text on this iPhone before sending it to your Mac.
+        NSFaceIDUsageDescription: Verify your identity before requesting a Mac unlock.
         UIBackgroundModes: [bluetooth-central]
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
@@ -82,7 +85,7 @@ targets:
         CFBundleVersion: "7"
         NSLocationUsageDescription: Allow access to read and scan Wi-Fi networks on this Mac.
         NSLocationWhenInUseUsageDescription: Allow access to read and scan Wi-Fi networks on this Mac.
-        NSAppleEventsUsageDescription: Run your authorized AppleScript actions.
+        NSAppleEventsUsageDescription: Read shortcut colors and icons and let authorized scripts control the apps you choose.
         LSUIElement: true
         LSApplicationCategoryType: public.app-category.utilities
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
@@ -133,6 +136,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(LAZY_APP_ID).watchkitapp
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         PRODUCT_NAME: MyMac
         CODE_SIGN_ENTITLEMENTS: Config/Status.entitlements
         DEVELOPMENT_TEAM: $(LAZY_TEAM)

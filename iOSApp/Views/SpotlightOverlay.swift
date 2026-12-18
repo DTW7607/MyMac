@@ -37,28 +37,37 @@ struct Magnifier: View {
     }
 }
 
+struct InputBackdrop: View {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    @ViewBuilder var body: some View {
+        if reduceTransparency {
+            Color(uiColor: .systemGroupedBackground)
+        } else if #available(iOS 26, *) {
+            Color.black.opacity(0.08).glassEffect(.clear, in: Rectangle())
+        } else {
+            Rectangle().fill(.ultraThinMaterial)
+        }
+    }
+}
+
 struct SpotlightOverlay: View {
     let model: RemoteViewModel
-    /// Closes and clears. `true` when the Mac's Spotlight should be closed too.
-    let close: (_ closeMac: Bool) -> Void
-
+    let dismiss: () -> Void
+    @State private var submitted = false
     @State private var query = ""
     @FocusState private var isFocused: Bool
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
-
     var body: some View {
         ZStack(alignment: .top) {
-            // Touch-down, so a stray touch never reaches what is underneath.
-            Rectangle().fill(.regularMaterial)
-                .overlay(Color(uiColor: .systemGroupedBackground).opacity(0.52))
+            InputBackdrop()
                 .ignoresSafeArea()
                 .contentShape(.rect)
-                .gesture(DragGesture(minimumDistance: 0).onChanged { _ in close(true) })
+                .onTapGesture { dismiss() }
                 .accessibilityElement()
                 .accessibilityLabel("Spotlight Search")
-                .accessibilityAddTraits(.isModal)
-                .accessibilityAction(named: "Close Spotlight") { close(true) }
+                .accessibilityAction(named: "Close Spotlight") { dismiss() }
 
             VStack(spacing: 10) {
                 pill
@@ -70,12 +79,17 @@ struct SpotlightOverlay: View {
             .padding(.horizontal, 14)
             .padding(.top, compact ? 12 : 70)
         }
+        .accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape) { dismiss() }
         .onAppear {
-            isFocused = true
             model.setSpotlightOpen(true)
+            isFocused = true
         }
         .onChange(of: query) { model.typeSpotlight(query) }
-        .onDisappear { model.setSpotlightOpen(false) }
+        .onDisappear {
+            model.setSpotlightOpen(false)
+            if !submitted { model.tap(.spotlight, feedback: false) }
+        }
     }
 
     private var compact: Bool { verticalSizeClass == .compact }
@@ -98,18 +112,31 @@ struct SpotlightOverlay: View {
         }
         .padding(.horizontal, 20)
         .frame(minHeight: 56)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: Capsule())
-        .overlay(Capsule().strokeBorder(.separator, lineWidth: 0.5))
-        .shadow(color: .black.opacity(0.12), radius: 15, y: 6)
+        .searchGlass(in: Capsule())
     }
 
     private func go() {
-        let text = query
-        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            close(true)
-        } else {
+        if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            submitted = true
             model.goSpotlight()
-            close(false)
+        }
+        dismiss()
+    }
+}
+
+extension View {
+    func searchResultsGlass() -> some View {
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        return searchGlass(in: shape)
+            .clipShape(shape)
+            .shadow(color: .black.opacity(0.12), radius: 15, y: 6)
+    }
+
+    @ViewBuilder func searchGlass<S: Shape>(in shape: S) -> some View {
+        if #available(iOS 26, *) {
+            glassEffect(.regular, in: shape)
+        } else {
+            background(.regularMaterial, in: shape)
         }
     }
 }
@@ -131,9 +158,7 @@ private struct ResultsCard: View {
         .scrollBounceBehavior(.basedOnSize)
         .frame(maxHeight: maxHeight)
         .fixedSize(horizontal: false, vertical: true)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22))
-        .clipShape(RoundedRectangle(cornerRadius: 22))
-        .shadow(color: .black.opacity(0.12), radius: 15, y: 6)
+        .searchResultsGlass()
     }
 }
 

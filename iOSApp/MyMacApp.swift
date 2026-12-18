@@ -1,3 +1,4 @@
+import RemoteProtocol
 import SwiftUI
 
 @main
@@ -17,7 +18,8 @@ struct MyMacApp: App {
             RootView(model: model)
                 .task { if scenePhase == .active { model.start() } }
         }
-        .onChange(of: scenePhase) { _, phase in
+        .onChange(of: scenePhase) { previous, phase in
+            RemoteLog(category: "client").info("scene \(previous) -> \(phase) connected=\(model.isConnected)")
             switch phase {
             case .active: model.start()
             case .background: model.stop()

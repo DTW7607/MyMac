@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 public enum DeviceScope: String, Codable, Sendable {
@@ -25,6 +26,13 @@ public struct ControlIdentity: Codable, Equatable, Sendable {
 public struct MacSnapshot: Codable, Sendable, Equatable {
     public enum Power: String, Codable, Sendable {
         case charging, full, battery, pluggedIn, desktop, unknown
+
+        public var onExternalPower: Bool {
+            switch self {
+            case .charging, .full, .pluggedIn, .desktop: true
+            case .battery, .unknown: false
+            }
+        }
     }
     public var wifi: Bool?
     public var ssid: String?
@@ -75,10 +83,67 @@ public struct NetworkDetails: Codable, Sendable, Equatable {
     public var subnet: String?
     public var router: String?
     public var dns: [String]?
+    public var wifiType: String?
+    public var wifiAddress: String?
+    public var ipv4Mode: String?
+    public var ipv6: [String]?
+    public var ipv6Router: String?
+    public var dnsManual: Bool?
+    public var proxyMode: String?
+    public var lowDataMode: Bool?
 
     public init(ssid: String, connected: Bool) {
         self.ssid = ssid
         self.connected = connected
+    }
+}
+
+public struct ScreenStatus: Codable, Sendable, Equatable {
+    public let locked: Bool?
+    public let displayOn: Bool?
+
+    public init(locked: Bool?, displayOn: Bool?) {
+        self.locked = locked
+        self.displayOn = displayOn
+    }
+}
+
+/// White glyph on a transparent background, four 2-bit alpha samples per byte.
+public struct ShortcutArtwork: Codable, Sendable, Equatable, Identifiable {
+    public static let side = 40
+    public let id: UUID
+    public let rgb: UInt32
+    public let mask: Data
+
+    public init?(id: UUID, rgb: UInt32, mask: Data) {
+        guard rgb <= 0xFFFFFF, mask.count == Self.side * Self.side / 4 else { return nil }
+        self.id = id
+        self.rgb = rgb
+        self.mask = mask
+    }
+
+    public init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        guard let artwork = try Self(id: fields.decode(UUID.self, forKey: .id),
+                                     rgb: fields.decode(UInt32.self, forKey: .rgb),
+                                     mask: fields.decode(Data.self, forKey: .mask)) else {
+            throw SecureWireError.malformed
+        }
+        self = artwork
+    }
+
+    /// Include color so an edit to just the tile tint also invalidates the cache.
+    public var fingerprint: Data {
+        let color = Data([UInt8(rgb >> 16), UInt8(truncatingIfNeeded: rgb >> 8), UInt8(truncatingIfNeeded: rgb)])
+        return Data(SHA256.hash(data: color + mask).prefix(12))
+    }
+
+    public var alpha: Data {
+        var result = Data(capacity: Self.side * Self.side)
+        for byte in mask {
+            for shift in [6, 4, 2, 0] { result.append(((byte >> shift) & 3) * 85) }
+        }
+        return result
     }
 }
 
@@ -93,8 +158,17 @@ public struct ActionReference: Identifiable, Codable, Equatable, Sendable {
 
 public enum MacAction: Sendable, Equatable, Codable {
     case status, lock, scan, scanKnown, presets, actions
+    case scanWiFi, joinHotspot(name: String)
     case knownNetworks, joinKnown(ssid: String), joinAutomatic(ssid: String)
     case networkDetails(ssid: String)
+    case networkConfiguration(ssid: String)
+    case deviceStatus
+    case displayControls
+    case brightness(percent: Int)
+    case unlock
+    case openSiri, askSiri(text: String)
+    case artworkChanges(ids: [UUID], known: [Data])
+    case shortcutArtwork(ids: [UUID])
     case actionPage(after: UUID)
     case volume(percent: Int)
     case wifi(enabled: Bool)
@@ -113,10 +187,12 @@ public enum MacAction: Sendable, Equatable, Codable {
 
     public func permitted(for scope: DeviceScope) -> Bool {
         switch self {
-        case .save, .delete, .networkDetails: return scope == .phone
+        case .scanWiFi, .joinHotspot: return scope == .phone
+        case .displayControls, .brightness, .unlock, .artworkChanges, .openSiri, .askSiri: return scope == .phone
+        case .save, .delete, .networkDetails, .networkConfiguration, .shortcutArtwork: return scope == .phone
         case .scan, .scanKnown, .join, .joinAutomatic: return scope != .watch
         case .run(_, let input): return scope != .watch || input == nil
-        case .status, .lock, .volume, .wifi, .connect, .presets, .actions, .knownNetworks, .joinKnown, .actionPage: return true
+        case .status, .deviceStatus, .lock, .volume, .wifi, .connect, .presets, .actions, .knownNetworks, .joinKnown, .actionPage: return true
         }
     }
 
@@ -127,14 +203,27 @@ public enum MacAction: Sendable, Equatable, Codable {
             else { throw SecureWireError.malformed }
         }
         switch self {
-        case .volume(let percent):
+        case .volume(let percent), .brightness(let percent):
             guard (0...100).contains(percent) else { throw SecureWireError.malformed }
         case .save(let preset, let password, _):
             guard (1...64).contains(preset.name.utf8.count),
                   !preset.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             else { throw SecureWireError.malformed }
             try checkNetwork(preset.ssid, password)
-        case .joinKnown(let ssid), .joinAutomatic(let ssid), .networkDetails(let ssid):
+        case .joinHotspot(let name):
+            guard (1...128).contains(name.utf8.count),
+                  !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  name.rangeOfCharacter(from: .controlCharacters) == nil else { throw SecureWireError.malformed }
+        case .askSiri(let text):
+            guard (1...1024).contains(text.utf8.count), !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  text.rangeOfCharacter(from: .controlCharacters.union(.newlines)) == nil
+            else { throw SecureWireError.malformed }
+        case .artworkChanges(let ids, let known):
+            guard (1...4).contains(ids.count), Set(ids).count == ids.count, ids.count == known.count,
+                  known.allSatisfy({ $0.isEmpty || $0.count == 12 }) else { throw SecureWireError.malformed }
+        case .shortcutArtwork(let ids):
+            guard (1...4).contains(ids.count), Set(ids).count == ids.count else { throw SecureWireError.malformed }
+        case .joinKnown(let ssid), .joinAutomatic(let ssid), .networkDetails(let ssid), .networkConfiguration(let ssid):
             try checkNetwork(ssid, nil)
         case .join(let ssid, let password):
             try checkNetwork(ssid, password)
@@ -152,8 +241,13 @@ public struct MacResult: Codable, Sendable, Equatable {
     public let status: Outcome
     public var reason: String?
     public var snapshot: MacSnapshot?
+    public var brightness: Int?
+    public var canUnlock: Bool?
+    public var screen: ScreenStatus?
+    public var artwork: [ShortcutArtwork]?
     public var networkDetails: NetworkDetails?
     public var networks: [NearbyNetwork]?
+    public var hotspots: [String]?
     public var presets: [NetworkPreset]?
     public var actions: [ActionReference]?
     public var output: String?
@@ -163,6 +257,7 @@ public struct MacResult: Codable, Sendable, Equatable {
         self.reason = reason
         self.snapshot = snapshot
     }
+    public static let brightnessUnavailable = MacResult(.failed, "Brightness is unavailable for this display.")
     public static let passwordRequired = MacResult(.failed, "Enter the Wi-Fi password.")
     public static let disconnected = MacResult(.unknown, "Connection lost after sending. Check the Mac before retrying.")
     public static let unauthorized = MacResult(.denied, "Not authorized on this Mac.")

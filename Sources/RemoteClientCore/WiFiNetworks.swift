@@ -4,15 +4,17 @@ import RemoteProtocol
 /// Use SSID bytes, including for canonically equivalent Unicode names.
 public struct WiFiNetworks: Sendable {
     public let current: String?
+    public let hotspots: [String]
     public let known: [NearbyNetwork]
     public let others: [NearbyNetwork]
     private let scans: [Data: NearbyNetwork]
 
-    public init(current: String?, nearby: [NearbyNetwork]) {
+    public init(current: String?, nearby: [NearbyNetwork], hotspots: [String] = []) {
         self.current = current
         let connected = current.map { Data($0.utf8) }
         var seen = Set<Data>()
         if let connected { seen.insert(connected) }
+        self.hotspots = hotspots.filter { !$0.isEmpty && seen.insert(Data($0.utf8)).inserted }
         let remaining = nearby.filter { seen.insert(Data($0.ssid.utf8)).inserted }
         known = remaining.filter { $0.known == true }
         others = remaining.filter { $0.known != true }
@@ -32,5 +34,31 @@ public struct WiFiNetworks: Sendable {
 
     public func details(for ssid: String) -> NearbyNetwork? {
         scans[Data(ssid.utf8)]
+    }
+}
+
+/// A scan can return hotspots and a warning while the Mac radio starts.
+/// Keep that warning tied to the scan, separate from join and power errors.
+public struct WiFiScan: Sendable {
+    public private(set) var nearby: [NearbyNetwork] = []
+    public private(set) var hotspots: [String] = []
+    public private(set) var truncated = false
+    private var reason: String?
+
+    public init() {}
+
+    public mutating func update(_ result: MacResult) {
+        reason = result.reason
+        guard let networks = result.networks else { return }
+        nearby = networks
+        hotspots = result.hotspots ?? []
+        truncated = result.truncated == true
+    }
+
+    public func warning(current: String?) -> String? {
+        if current?.isEmpty == false && reason == "Turn on Wi-Fi and allow Location on the Mac." {
+            return nil
+        }
+        return reason
     }
 }

@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 import RemoteProtocol
 import RemoteSecurity
 import XCTest
@@ -47,6 +48,221 @@ final class MacControlTests: XCTestCase, @unchecked Sendable {
         MacHardware.addAddresses(to: &other, device: "en0", state: state)
         XCTAssertNil(other.address)
         XCTAssertNil(other.dns)
+    }
+
+    func testExtendedDetailsUseOneServiceAndRespectManualDNS() {
+        let state: [String: [String: Any]] = [
+            "State:/Network/Service/w/IPv4": ["InterfaceName": "en0", "Addresses": ["192.0.2.2"]],
+            "State:/Network/Service/w/IPv6": ["InterfaceName": "en0", "Addresses": ["2001:db8::2"], "Router": "fe80::1"],
+            "State:/Network/Service/w/DNS": ["ServerAddresses": ["192.0.2.3"]],
+            "Setup:/Network/Service/w/IPv4": ["ConfigMethod": "DHCP"],
+            "Setup:/Network/Service/w/DNS": ["ServerAddresses": ["192.0.2.8"]],
+            "Setup:/Network/Service/w/Proxies": ["ProxyAutoConfigEnable": 1, "ProxyAutoConfigURLString": "secret"],
+            "State:/Network/Service/b/IPv6": ["InterfaceName": "en1", "Addresses": ["2001:db8::3"]]
+        ]
+        var info = NetworkDetails(ssid: "Home", connected: true)
+        MacHardware.addAddresses(to: &info, device: "en0", state: state, extended: true)
+        XCTAssertEqual(info.ipv4Mode, "Automatic")
+        XCTAssertEqual(info.ipv6, ["2001:db8::2"])
+        XCTAssertEqual(info.ipv6Router, "fe80::1")
+        XCTAssertEqual(info.dns, ["192.0.2.8"])
+        XCTAssertEqual(info.dnsManual, true)
+        XCTAssertEqual(info.proxyMode, "Automatic")
+        var v6 = NetworkDetails(ssid: "IPv6", connected: true)
+        MacHardware.addAddresses(to: &v6, device: "en1", state: state, extended: true)
+        XCTAssertEqual(v6.ipv6, ["2001:db8::3"])
+        XCTAssertNil(v6.address)
+        XCTAssertNil(v6.dns)
+        XCTAssertNil(v6.proxyMode)
+        var old = NetworkDetails(ssid: "Home", connected: true)
+        MacHardware.addAddresses(to: &old, device: "en0", state: state)
+        XCTAssertNil(old.ipv6)
+        XCTAssertNil(old.dnsManual)
+        XCTAssertEqual(old.dns, ["192.0.2.3"])
+    }
+
+    func testUnlockRequiresLockedLocalConsoleAndMatchingUser() {
+        let console = kCGSessionOnConsoleKey as String
+        let uid = kCGSessionUserIDKey as String
+        let locked = "CGSSessionScreenIsLocked"
+        var state: [String: Any] = [console: true, uid: UInt32(501), locked: true]
+        XCTAssertFalse(MacControl.isLockedConsole(nil, user: 501))
+        XCTAssertTrue(MacControl.isLockedConsole(state, user: 501))
+        XCTAssertFalse(MacControl.isLockedConsole(state, user: 502))
+        state[console] = false
+        XCTAssertFalse(MacControl.isLockedConsole(state, user: 501))
+        state[console] = true
+        state[locked] = false
+        XCTAssertFalse(MacControl.isLockedConsole(state, user: 501))
+        state[locked] = nil
+        XCTAssertFalse(MacControl.isLockedConsole(state, user: 501))
+    }
+
+    func testScreenLockDoesNotInferFromDisplayPower() async {
+        XCTAssertNil(MacHardware.isLocked(nil))
+        XCTAssertNil(MacHardware.isLocked([:]))
+        XCTAssertEqual(MacHardware.isLocked(["CGSSessionScreenIsLocked": true]), true)
+        XCTAssertEqual(MacHardware.isLocked(["kCGSSessionOnConsoleKey": true, "kCGSessionLoginDoneKey": true]), false)
+        let control = MacControl(vault: Storage())
+        let status = await control.local(.deviceStatus)
+        XCTAssertNotNil(status.screen)
+        XCTAssertNotNil(status.snapshot)
+        let legacy = await control.local(.status)
+        XCTAssertNil(legacy.screen)
+    }
+
+    func testArtworkExcludesUnknownIDsAndRequiresAnOwner() async {
+        let control = MacControl(vault: Storage(), shortcuts: { [] })
+        let action = MacAction.shortcutArtwork(ids: [UUID()])
+        let invalid = await control.local(action)
+        XCTAssertEqual(invalid.status, .denied)
+        let unknown = await run(control, action, device: UUID())
+        XCTAssertEqual(unknown.artwork, [])
+    }
+
+    func testShortcutMaskRemovesOpaqueBackground() throws {
+        let context = try XCTUnwrap(CGContext(data: nil, width: 120, height: 120, bitsPerComponent: 8,
+            bytesPerRow: 480, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(CGColor(red: 0.2, green: 0.4, blue: 1, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: 120, height: 120))
+        XCTAssertNil(ShortcutIcons.glyphMask(try XCTUnwrap(context.makeImage())))
+        context.setFillColor(CGColor(gray: 1, alpha: 1))
+        context.fill(CGRect(x: 50, y: 30, width: 20, height: 60))
+        let mask = try XCTUnwrap(ShortcutIcons.glyphMask(try XCTUnwrap(context.makeImage())))
+        let icon = try XCTUnwrap(ShortcutArtwork(id: UUID(), rgb: 0, mask: mask))
+        XCTAssertEqual(icon.alpha[20 * 40 + 20], 255)
+        XCTAssertEqual(icon.alpha[20 * 40 + 4], 0)
+    }
+
+    func testIncrementalArtworkReturnsOnlyChangedEntries() async throws {
+        let mask = Data(repeating: 113, count: 400)
+        let first = try XCTUnwrap(ShortcutArtwork(id: UUID(), rgb: 0x562233, mask: mask))
+        let second = try XCTUnwrap(ShortcutArtwork(id: UUID(), rgb: 0x123456, mask: mask))
+        let items = [first, second]
+        let control = MacControl(vault: Storage(), shortcuts: {
+            items.map { ActionReference(id: $0.id, name: "test") }
+        }, readArtwork: { ids in items.filter { ids.contains($0.id) } })
+        let result = await run(control, .artworkChanges(ids: [first.id, second.id],
+            known: [first.fingerprint, first.fingerprint]), device: UUID())
+        XCTAssertEqual(result.artwork, [second])
+        let same = await run(control, .artworkChanges(ids: [second.id], known: [second.fingerprint]), device: UUID())
+        XCTAssertEqual(same.artwork, [])
+    }
+
+    func testSiriDisappearingAfterSubmissionPreservesBriefReplies() {
+        var state = SiriController.Response()
+        let now = ContinuousClock.now
+        XCTAssertEqual(state.panelClosed().status, .sent)
+        XCTAssertNil(state.panelClosed().output)
+        XCTAssertNil(state.observe("42", now: now))
+        XCTAssertNil(state.observe(nil, now: now + .milliseconds(200)))
+        XCTAssertEqual(state.panelClosed().output, "42")
+        XCTAssertEqual(state.panelClosed().status, .completed)
+    }
+
+    func testSiriWaitsPastProviderProgressAndStreamingText() {
+        let progress = "正在通过千问处理…"
+        func answer(_ lines: [String]) -> String? {
+            SiriController.newAnswer(in: [.init(id: "one", lines: lines)], previous: [], prompt: "Question")
+        }
+        var state = SiriController.Response()
+        let start = ContinuousClock.now
+        XCTAssertNil(answer([progress]))
+        XCTAssertNil(answer(["Question", "正在通过 千问 处理"]))
+        XCTAssertNil(state.observe(answer([progress]), now: start + .seconds(8)))
+        XCTAssertNil(state.observe(answer([progress, "Part"]), now: start + .seconds(12)))
+        XCTAssertNil(state.observe(answer(["Complete"]), now: start + .seconds(13)))
+        XCTAssertEqual(state.observe(answer(["Complete"]), now: start + .seconds(15)), "Complete")
+        XCTAssertEqual(answer(["正在通过千问处理是什么意思？"]), "正在通过千问处理是什么意思？")
+    }
+
+    func testSiriIgnoresPromptAndPreviousReplyEvenWhenCardIsReused() {
+        let previous = [SiriController.Card(id: "one", lines: ["17 + 25 =", "42"])]
+        XCTAssertNil(SiriController.newAnswer(in: previous, previous: previous, prompt: "Next"))
+        let updated = [SiriController.Card(id: "one", lines: ["42", "Next", "189"])]
+        XCTAssertEqual(SiriController.newAnswer(in: updated, previous: previous, prompt: "Next"), "189")
+        let added = previous + [SiriController.Card(id: "two", lines: ["Next", "42"])]
+        XCTAssertEqual(SiriController.newAnswer(in: added, previous: previous, prompt: "Next"), "42")
+    }
+
+    func testSiriRequiresLiveRemoteOwnerAndBoundsOutput() async {
+        let control = MacControl(vault: Storage())
+        let local = await control.local(.openSiri)
+        XCTAssertEqual(local, .unauthorized)
+        let cancelled = await run(control, .askSiri(text: "Test"), device: UUID(), allowed: false)
+        XCTAssertEqual(cancelled, .unauthorized)
+        let short = SiriController.reply("17 + 25 =\n42")
+        XCTAssertEqual(short.output, "17 + 25 =\n42")
+        XCTAssertNil(short.truncated)
+        let text = String(repeating: "天气☀️\n", count: 1700)
+        let long = SiriController.reply(text)
+        XCTAssertEqual(long.truncated, true)
+        XCTAssertLessThanOrEqual(long.json.utf8.count, 3000)
+        XCTAssertFalse(long.output?.isEmpty ?? true)
+        XCTAssertTrue(text.hasPrefix(long.output ?? ""))
+    }
+
+    func testUnlockRequiresExplicitGrantAndRevocationRemovesLocalSecret() async throws {
+        let storage = Storage()
+        let control = MacControl(vault: storage)
+        let phone = UUID()
+        let disabled = await run(control, .unlock, device: phone)
+        XCTAssertEqual(disabled.status, .denied)
+        storage.values["screen-unlock.owner"] = Data(phone.uuidString.utf8)
+        storage.values["screen-unlock.local"] = Data("fixture".utf8)
+        let other = await run(control, .unlock, device: UUID())
+        XCTAssertEqual(other.status, .denied)
+        let cancelled = await run(control, .unlock, device: phone, allowed: false)
+        XCTAssertEqual(cancelled.status, .denied)
+        control.revokeUnlock(for: UUID())
+        let saved = try await control.authorizedPhone()
+        XCTAssertEqual(saved, phone)
+        control.revokeUnlock(for: phone)
+        let removed = try await control.authorizedPhone()
+        XCTAssertNil(removed)
+        XCTAssertTrue(storage.values.isEmpty)
+    }
+
+    private final class FakeDevice: NSObject {
+        @objc let deviceName: String
+        init(_ name: String) { deviceName = name }
+    }
+
+    private final class FakeSession: NSObject {
+        @objc weak var delegate: NSObject?
+        var devices: [FakeDevice] = []
+        var selected: [NSObject] = []
+        @objc func startBrowsing() {
+            _ = delegate?.perform(NSSelectorFromString("session:updatedFoundDevices:"),
+                                  with: self, with: devices as NSArray)
+        }
+        @objc func stopBrowsing() {}
+        @objc(enableRemoteHotspotForDevice:withCompletionHandler:)
+        func enable(_ device: NSObject, completion: @escaping (NSObject?, NSError?) -> Void) {
+            selected.append(device)
+            completion(nil, NSError(domain: "test", code: 1))
+        }
+    }
+
+    func testDiscoveryIsPassiveAndActivationIsUniqueAndNotRetried() {
+        let session = FakeSession()
+        session.devices = [FakeDevice("Phone"), FakeDevice("Tablet"), FakeDevice("Tablet")]
+        let browser = InstantHotspot(session: session)
+        defer { browser.stop() }
+        XCTAssertEqual(browser.names(), ["Phone", "Tablet"])
+        XCTAssertNil(browser.activate("Tablet", allowed: { true }))
+        XCTAssertNil(browser.activate("Phone", allowed: { false }))
+        XCTAssertTrue(session.selected.isEmpty)
+        XCTAssertNil(browser.activate("Phone", allowed: { true }))
+        XCTAssertEqual(session.selected, [session.devices[0]])
+    }
+
+    func testHotspotsCannotBeAccessedFromLocalOrBackgroundRequests() async {
+        let control = MacControl(vault: Storage())
+        let scan = await control.local(.scanWiFi)
+        let join = await control.local(.joinHotspot(name: "Test"))
+        XCTAssertEqual(scan, .unauthorized)
+        XCTAssertEqual(join, .unauthorized)
     }
 
     func testAutomaticWiFiUsesSystemCredentialsAndRejectsDowngrade() {

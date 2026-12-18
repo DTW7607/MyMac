@@ -29,6 +29,7 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
     /// Called on the main queue with what the Mac's Spotlight shows, while watching.
     public var onSpotlightResults: ((SpotlightResults) -> Void)?
 
+    public var onApprovedMac: (@MainActor @Sendable (UUID) -> Void)?
     public var onSnapshot: (@MainActor @Sendable (MacSnapshot?) -> Void)?
     public var onPairingCode: (@MainActor @Sendable (String?) -> Void)?
     private let automation = AutomationStore()
@@ -39,8 +40,16 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
     private var heldInputs = HeldInputs()
     private var watchingSpotlight = false
     private var systemAvailable = false
+    private var instantHotspot = false
     private var nativeControls = false
     private var canReadNetworkDetails = false
+    private var levelPreview = false
+    private var previewWindows: [SliderChannel: (id: UUID, latest: Int?)] = [:]
+    private var siriActive = false
+    private var siriDismiss = false
+    private var siriText = false
+    private var interactiveControls = false
+    private var extendedDetails = false
     private var canScanProfiles = false
     private var ownKey: Data?
     private var pending: (id: UInt64, callback: @Sendable (MacResult) -> Void)?
@@ -68,6 +77,7 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
                 if self.stage == .ready, let peripheral = self.peripheral,
                    self.systemAvailable && (enabled || self.parkedPhone) {
                     if enabled {
+                        self.previewWindows.removeAll()
                         for release in self.heldInputs.releaseAll() { self.enqueueInput(release) }
                         if self.watchingSpotlight {
                             do {
@@ -113,7 +123,31 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
                     continuation.resume(returning: MacResult(.failed, "Mac is not connected."))
                     return
                 }
-                if case .networkDetails = action, !self.canReadNetworkDetails {
+                guard !self.parkedPhone, action.permitted(for: self.scope) else {
+                    continuation.resume(returning: .unauthorized)
+                    return
+                }
+                let request: MacAction
+                switch action {
+                case .displayControls where !self.interactiveControls:
+                    request = self.extendedDetails ? .deviceStatus : .status
+                case .scanWiFi where !self.instantHotspot:
+                    request = self.canScanProfiles ? .scanKnown : .scan
+                case .joinHotspot where !self.instantHotspot,
+                     .openSiri where !self.siriText, .askSiri where !self.siriText,
+                     .unlock where !self.interactiveControls, .brightness where !self.interactiveControls,
+                     .artworkChanges where !self.interactiveControls:
+                    continuation.resume(returning: MacResult(.failed, Self.updateRequired))
+                    return
+                case .scanKnown where !self.canScanProfiles: request = .scan
+                case .networkConfiguration(let ssid) where !self.extendedDetails: request = .networkDetails(ssid: ssid)
+                case .deviceStatus where !self.extendedDetails: request = .status
+                case .shortcutArtwork where !self.extendedDetails:
+                    continuation.resume(returning: MacResult(.failed, Self.updateRequired))
+                    return
+                default: request = action
+                }
+                if case .networkDetails = request, !self.canReadNetworkDetails {
                     continuation.resume(returning: MacResult(.failed, Self.updateRequired))
                     return
                 }
@@ -121,21 +155,28 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
                     continuation.resume(returning: MacResult(.failed, Self.updateRequired))
                     return
                 }
-                guard !self.parkedPhone, action.permitted(for: self.scope) else {
-                    continuation.resume(returning: .unauthorized)
-                    return
-                }
                 guard self.pending == nil else {
                     continuation.resume(returning: MacResult(.failed, "Another action is running."))
                     return
                 }
                 do {
+                    switch request {
+                    case .volume: self.previewWindows[.volume] = nil
+                    case .brightness: self.previewWindows[.brightness] = nil
+                    default: break
+                    }
                     let id = try self.allocateID()
-                    let request = action == .scanKnown && !self.canScanProfiles ? MacAction.scan : action
                     try self.enqueue(.message(.request(id: id, action: request)), control: true, type: .withResponse)
+                    switch request {
+                    case .openSiri, .askSiri: self.siriActive = true
+                    default: break
+                    }
                     self.pending = (id, { continuation.resume(returning: $0) })
                     let sessionID = self.generation
-                    self.queue.asyncAfter(deadline: .now() + 20) {
+                    // Only a Mac supporting cancellation can keep a slow provider request open.
+                    let timeout: Int
+                    if case .askSiri = request, self.siriDismiss { timeout = 45 } else { timeout = 20 }
+                    self.queue.asyncAfter(deadline: .now() + .seconds(timeout)) {
                         guard self.generation == sessionID, self.pending?.id == id else { return }
                         self.fail("No result received. Check the Mac before retrying.")
                     }
@@ -192,6 +233,8 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
     private var peerPublicKey: Data?
     private var assembler = SecureFrameAssembler()
     private var generation = UUID()
+    private var linkedAt: TimeInterval?
+    private var interruptedAt: TimeInterval?
     private var stageTimer = UUID()
     private var receiveTimer = UUID()
     private var receiveStarted: TimeInterval?
@@ -265,6 +308,7 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
 
     private func stopOnQueue() {
         log.info("stop stage=\(stage)")
+        interruptedAt = nil
         isRunning = false
         if manager?.state == .poweredOn { manager?.stopScan() }
         let previous = peripheral
@@ -300,6 +344,43 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
                 self.stage = .failed
                 self.report(.failed("Could not forget this Mac securely. Retry Forget Mac before reconnecting."))
             }
+        }
+    }
+
+    /// Drag samples are replaceable until sealed. Never queue a backlog or
+    /// let a preview overtake the final acknowledged control write.
+    public func preview(_ channel: SliderChannel, percent: Int) {
+        queue.async {
+            guard self.scope == .phone, self.stage == .ready, !self.parkedPhone,
+                  self.systemAvailable, self.levelPreview, (0...100).contains(percent) else { return }
+            if self.previewWindows[channel] != nil {
+                self.previewWindows[channel]?.latest = percent
+            } else {
+                self.sendPreview(channel, percent: percent)
+            }
+        }
+    }
+
+    // Send the first change immediately, then at most one sample per frame.
+    // Replacing the slot leaves no queued trajectory after a fast reversal.
+    private func sendPreview(_ channel: SliderChannel, percent: Int) {
+        let token = UUID()
+        previewWindows[channel] = (token, nil)
+        queue.asyncAfter(deadline: .now() + .milliseconds(16)) { [weak self] in
+            guard let self, let window = self.previewWindows[channel], window.id == token else { return }
+            self.previewWindows[channel] = nil
+            guard let next = window.latest, self.stage == .ready, self.scope == .phone, !self.parkedPhone else { return }
+            self.sendPreview(channel, percent: next)
+        }
+        let payload = Payload.message(.levelPreview(channel, percent: percent))
+        if let last = jobs.indices.last,
+           case .message(.levelPreview(let kind, _)) = jobs[last].payload, kind == channel {
+            jobs[last].payload = payload
+        } else if jobs.isEmpty, peripheral?.canSendWriteWithoutResponse == true {
+            do {
+                try enqueue(payload, control: false, type: .withoutResponse)
+                pump()
+            } catch { failSecurity(error) }
         }
     }
 
@@ -399,7 +480,19 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
         }
     }
 
-    /// Ask the Mac to stream its Spotlight results. Send on only while the overlay is open.
+    /// Interrupt an in-flight answer without competing for the request slot.
+    public func dismissSiri() {
+        queue.async {
+            guard self.siriActive, self.scope == .phone, self.stage == .ready,
+                  self.siriText, self.siriDismiss else { return }
+            self.siriActive = false
+            do {
+                try self.enqueue(.message(.dismissSiri), control: true, type: .withResponse)
+                self.pump()
+            } catch { self.failSecurity(error) }
+        }
+    }
+
     public func setSpotlightWatch(_ isOn: Bool) {
         queue.async {
             guard self.scope == .phone, self.stage == .ready else { return }
@@ -542,6 +635,7 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
     }
 
     private func resetConnection() {
+        linkedAt = nil
         pending?.callback(.disconnected)
         pending = nil
         ownKey = nil
@@ -549,8 +643,16 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
         heldInputs = HeldInputs()
         watchingSpotlight = false
         systemAvailable = false
+        instantHotspot = false
         nativeControls = false
         canReadNetworkDetails = false
+        levelPreview = false
+        previewWindows.removeAll()
+        siriActive = false
+        siriDismiss = false
+        siriText = false
+        interactiveControls = false
+        extendedDetails = false
         canScanProfiles = false
         DispatchQueue.main.async { self.onPairingCode?(nil) }
         generation = UUID()
@@ -605,6 +707,7 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
 
     private func fail(_ message: String) {
         guard stage != .failed else { return }
+        interruptedAt = nil
         log.error("fail in stage=\(stage) mac=\(peripheral.map { RemoteLog.id($0.identifier) } ?? "none"): \(message)")
         resetConnection()
         stage = .failed
@@ -638,14 +741,22 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
         manager.scanForPeripherals(withServices: [RemoteService.uuid])
     }
 
-    private func connect(to peripheral: CBPeripheral) {
+    private func connect(to peripheral: CBPeripheral, systemReconnecting: Bool = false) {
         resetConnection()
         self.peripheral = peripheral
         peripheral.delegate = self
         stage = .connecting
         log.info("connect mac=\(RemoteLog.id(peripheral.identifier)) name=\(Self.describe(peripheral)) state=\(peripheral.state.rawValue)")
         report(.connecting(Self.describe(peripheral)))
-        manager?.connect(peripheral)
+        // A system-initiated retry still needs our timeout, fresh service
+        // discovery and authentication. Never issue a second connect for it.
+        if !systemReconnecting {
+            #if os(iOS)
+            manager?.connect(peripheral, options: [CBConnectPeripheralOptionEnableAutoReconnect: true])
+            #else
+            manager?.connect(peripheral)
+            #endif
+        }
         let generation = self.generation
         let id = peripheral.identifier
         queue.asyncAfter(deadline: .now() + 5) {
@@ -687,6 +798,7 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
 extension RemoteClient: CBCentralManagerDelegate {
     public func centralManagerDidUpdateState(_ central: CBCentralManager) {
         guard central === manager else { return }
+        if central.state != .poweredOn { interruptedAt = nil }
         log.info("central state=\(RemoteLog.describe(central.state)) stage=\(stage)")
         switch central.state {
         case .poweredOn: scan()
@@ -727,7 +839,10 @@ extension RemoteClient: CBCentralManagerDelegate {
             log.info("ignored didConnect mac=\(RemoteLog.id(peripheral.identifier)) stage=\(stage)")
             return
         }
-        log.info("link connected mac=\(RemoteLog.id(peripheral.identifier)); discovering services")
+        linkedAt = ProcessInfo.processInfo.systemUptime
+        log.info("link connected mac=\(RemoteLog.id(peripheral.identifier)) scope=\(scope) "
+            + "writeBytes=\(peripheral.maximumWriteValueLength(for: .withResponse)) "
+            + "unacknowledgedBytes=\(peripheral.maximumWriteValueLength(for: .withoutResponse))")
         stage = .services
         armStageTimeout()
         peripheral.discoverServices([RemoteService.uuid])
@@ -746,16 +861,64 @@ extension RemoteClient: CBCentralManagerDelegate {
     public func centralManager(
         _ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?
     ) {
-        log.error("link disconnected mac=\(RemoteLog.id(peripheral.identifier)) stage=\(stage) running=\(isRunning) error=\(RemoteLog.describe(error))")
+        disconnected(central, peripheral, systemReconnecting: false, error: error)
+    }
+
+    #if os(iOS)
+    public func centralManager(
+        _ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral,
+        timestamp: CFAbsoluteTime, isReconnecting: Bool, error: Error?
+    ) {
+        disconnected(central, peripheral, systemReconnecting: isReconnecting, error: error)
+    }
+    #endif
+
+    private func disconnected(
+        _ central: CBCentralManager, _ peripheral: CBPeripheral, systemReconnecting: Bool, error: Error?
+    ) {
         guard central === manager, peripheral === self.peripheral else { return }
-        guard stage != .failed else { return }
-        resetConnection()
-        guard isRunning else { return }
-        connect(to: peripheral)
+        guard isRunning, stage != .failed else {
+            if systemReconnecting { central.cancelPeripheralConnection(peripheral) }
+            return
+        }
+        let now = ProcessInfo.processInfo.systemUptime
+        let duration = linkedAt.map { Int((now - $0) * 1000) } ?? 0
+        log.error("link disconnected mac=\(RemoteLog.id(peripheral.identifier)) stage=\(stage) durationMs=\(duration) "
+            + "background=\(background) parked=\(parkedPhone) pending=\(pending != nil) "
+            + "systemRetry=\(systemReconnecting) error=\(RemoteLog.describe(error))")
+        if interruptedAt == nil { interruptedAt = now }
+        connect(to: peripheral, systemReconnecting: systemReconnecting)
     }
 }
 
 extension RemoteClient: CBPeripheralDelegate {
+    #if os(iOS)
+    public func peripheral(_ peripheral: CBPeripheral, didModifyServices invalidatedServices: [CBService]) {
+        // macOS can withdraw the GATT service while another client keeps the
+        // physical link alive. The previous characteristics are no longer valid.
+        guard peripheral === self.peripheral, isRunning, stage == .ready,
+              invalidatedServices.contains(where: { $0.uuid == RemoteService.uuid }) else { return }
+        log.info("service invalidated mac=\(RemoteLog.id(peripheral.identifier)) pending=\(pending != nil)")
+        guard defaults.string(forKey: Self.lastPeripheralKey) == peripheral.identifier.uuidString else {
+            fail(Self.updateRequired)
+            return
+        }
+        interruptedAt = ProcessInfo.processInfo.systemUptime
+        self.peripheral = nil
+        resetConnection()
+        manager?.cancelPeripheralConnection(peripheral)
+        // Wait for fresh advertising instead of reconnecting to a cached
+        // peripheral before its service has been published again.
+        skipSavedPeripheral = true
+        scan()
+    }
+
+    public func peripheral(_ peripheral: CBPeripheral, didReadRSSI RSSI: NSNumber, error: Error?) {
+        guard peripheral === self.peripheral, stage == .ready, error == nil, RSSI.intValue != 127 else { return }
+        log.info("link sample mac=\(RemoteLog.id(peripheral.identifier)) rssi=\(RSSI)")
+    }
+    #endif
+
     public func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
         guard peripheral === self.peripheral, stage == .services else { return }
         log.info("services found=\(peripheral.services?.map(\.uuid.uuidString) ?? []) error=\(RemoteLog.describe(error))")
@@ -766,7 +929,12 @@ extension RemoteClient: CBPeripheralDelegate {
         }
         stage = .characteristics
         armStageTimeout()
-        peripheral.discoverCharacteristics([RemoteService.secureInputUUID, RemoteService.secureControlUUID, RemoteService.systemV1, RemoteService.profileScan, RemoteService.nativeControls, RemoteService.networkDetails], for: service)
+        peripheral.discoverCharacteristics([
+            RemoteService.secureInputUUID, RemoteService.secureControlUUID, RemoteService.systemV1,
+            RemoteService.profileScan, RemoteService.nativeControls, RemoteService.networkDetails,
+            RemoteService.extendedDetails, RemoteService.interactiveControls, RemoteService.siriText,
+            RemoteService.levelPreview, RemoteService.siriDismiss, RemoteService.instantHotspot
+        ], for: service)
     }
 
     public func peripheral(
@@ -784,8 +952,26 @@ extension RemoteClient: CBPeripheralDelegate {
             return
         }
         systemAvailable = service.characteristics?.contains { $0.uuid == RemoteService.systemV1 && $0.properties.contains(.read) } == true
+        instantHotspot = service.characteristics?.contains {
+            $0.uuid == RemoteService.instantHotspot && $0.properties.contains(.read)
+        } == true
         nativeControls = service.characteristics?.contains {
             $0.uuid == RemoteService.nativeControls && $0.properties.contains(.read)
+        } == true
+        levelPreview = service.characteristics?.contains {
+            $0.uuid == RemoteService.levelPreview && $0.properties.contains(.read)
+        } == true
+        siriDismiss = service.characteristics?.contains {
+            $0.uuid == RemoteService.siriDismiss && $0.properties.contains(.read)
+        } == true
+        siriText = service.characteristics?.contains {
+            $0.uuid == RemoteService.siriText && $0.properties.contains(.read)
+        } == true
+        interactiveControls = service.characteristics?.contains {
+            $0.uuid == RemoteService.interactiveControls && $0.properties.contains(.read)
+        } == true
+        extendedDetails = service.characteristics?.contains {
+            $0.uuid == RemoteService.extendedDetails && $0.properties.contains(.read)
         } == true
         canReadNetworkDetails = service.characteristics?.contains {
             $0.uuid == RemoteService.networkDetails && $0.properties.contains(.read)
@@ -921,7 +1107,7 @@ extension RemoteClient: CBPeripheralDelegate {
             if parkedPhone { return }
             guard stage == .approval || stage == .ready, let peerPublicKey else { throw SecureError.wrongPhase }
             if scope != .automation {
-                _ = try trust.approve(publicKey: peerPublicKey, name: Self.describe(peripheral), transportID: peripheral.identifier)
+                let approved = try trust.approve(publicKey: peerPublicKey, name: Self.describe(peripheral), transportID: peripheral.identifier)
                 if scope == .phone && systemAvailable {
                     try automation.activate(peripheral.identifier, mac: peerPublicKey)
                 }
@@ -929,6 +1115,17 @@ extension RemoteClient: CBPeripheralDelegate {
                     DispatchQueue.main.async { self.onSnapshot?(nil) }
                 }
                 defaults.set(peripheral.identifier.uuidString, forKey: Self.lastPeripheralKey)
+                if scope == .phone { DispatchQueue.main.async { self.onApprovedMac?(approved.id) } }
+            }
+            if stage == .approval {
+                if let interruptedAt {
+                    let elapsed = ProcessInfo.processInfo.systemUptime - interruptedAt
+                    log.info("session restored mac=\(RemoteLog.id(peripheral.identifier)) recoveryMs=\(Int(elapsed * 1000))")
+                    self.interruptedAt = nil
+                }
+                #if os(iOS)
+                if !background { peripheral.readRSSI() }
+                #endif
             }
             stage = .ready
             stageTimer = UUID()

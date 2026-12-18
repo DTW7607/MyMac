@@ -3,6 +3,26 @@ import Foundation
 import RemoteProtocol
 import RemoteSecurity
 
+/// Access only on the Bluetooth queue. Replacement refreshes the deadline.
+struct SliderPreviews {
+    private var slots: [SliderChannel: (job: UUID, percent: Int, deadline: ContinuousClock.Instant)] = [:]
+
+    mutating func offer(_ channel: SliderChannel, percent: Int, now: ContinuousClock.Instant = .now) -> UUID? {
+        let pending = slots[channel]?.job
+        let id = pending ?? UUID()
+        slots[channel] = (id, percent, now + .milliseconds(100))
+        return pending == nil ? id : nil
+    }
+
+    mutating func take(_ channel: SliderChannel, job: UUID, now: ContinuousClock.Instant = .now) -> Int? {
+        guard let slot = slots[channel], slot.job == job else { return nil }
+        slots[channel] = nil
+        return now < slot.deadline ? slot.percent : nil
+    }
+
+    mutating func cancel(_ channel: SliderChannel) { slots[channel] = nil }
+}
+
 public final class RemoteServer: NSObject, @unchecked Sendable {
     public enum Status: Sendable, Equatable {
         case stopped
@@ -13,6 +33,7 @@ public final class RemoteServer: NSObject, @unchecked Sendable {
         case failed(String)
     }
 
+    public var onSlider: (@MainActor @Sendable (SliderChannel, Int) -> Void)?
     public var onStatus: ((Status) -> Void)?
     public var onEvent: ((KeyEvent) -> Void)?
     public var onDevices: (([PairedDevice]) -> Void)?
@@ -40,6 +61,8 @@ public final class RemoteServer: NSObject, @unchecked Sendable {
         var code: String?
         var lastRequest: UInt64 = 0
         var executing = false
+        var siriSession: UUID?
+        var previews = SliderPreviews()
         var snapshot: MacSnapshot?
         var lastSnapshotAt: TimeInterval = 0
         var approved = false
@@ -178,6 +201,7 @@ public final class RemoteServer: NSObject, @unchecked Sendable {
     public func forget(_ id: UUID) {
         queue.async {
             self.deniedIDs.insert(id)
+            self.system.revokeUnlock(for: id)
             var affected = self.peers.values.filter { $0.trustedID == id || $0.pendingID == id }
             var deletionFailed = false
             do {
@@ -224,6 +248,7 @@ public final class RemoteServer: NSObject, @unchecked Sendable {
         queue.async {
             self.trustResetBlocked = true
             let affected = Array(self.peers.values)
+            self.system.revokeUnlock(for: nil)
             self.log.info("forgetAll revoking peers=\(affected.count)")
             for peer in affected { peer.closing = true }
             for peer in affected {
@@ -291,7 +316,19 @@ public final class RemoteServer: NSObject, @unchecked Sendable {
                                              value: Data([1]), permissions: .readable)
         let details = CBMutableCharacteristic(type: RemoteService.networkDetails, properties: .read,
                                               value: Data([1]), permissions: .readable)
-        service.characteristics = [control, input, marker, profileScan, native, details]
+        let extendedDetails = CBMutableCharacteristic(type: RemoteService.extendedDetails, properties: .read,
+                                                   value: Data([1]), permissions: .readable)
+        let interactive = CBMutableCharacteristic(type: RemoteService.interactiveControls, properties: .read,
+                                                   value: Data([1]), permissions: .readable)
+        let hotspots = CBMutableCharacteristic(type: RemoteService.instantHotspot, properties: .read,
+                                               value: Data([1]), permissions: .readable)
+        let dismiss = CBMutableCharacteristic(type: RemoteService.siriDismiss, properties: .read,
+                                              value: Data([1]), permissions: .readable)
+        let siri = CBMutableCharacteristic(type: RemoteService.siriText, properties: .read,
+                                             value: Data([1]), permissions: .readable)
+        let preview = CBMutableCharacteristic(type: RemoteService.levelPreview, properties: .read,
+                                               value: Data([1]), permissions: .readable)
+        service.characteristics = [control, input, marker, profileScan, native, details, extendedDetails, interactive, siri, preview, dismiss, hotspots]
         self.control = control
         manager.removeAllServices()
         manager.add(service)
@@ -359,6 +396,9 @@ public final class RemoteServer: NSObject, @unchecked Sendable {
             let message = try SecureInputDecoder.decode(complete.data, session: &session, approved: peer.approved)
             peer.session = session
             switch message {
+            case .levelPreview(let channel, let percent):
+                guard peer.profile?.scope == .phone, peer.trustedID != nil else { throw SecureError.wrongPhase }
+                preview(channel, percent: percent, from: peer)
             case .key(let event):
                 accept(event, from: peer)
             case .pointer(.swipe(let direction)):
@@ -430,6 +470,12 @@ public final class RemoteServer: NSObject, @unchecked Sendable {
                     try dispatch(id, action: action, from: peer)
                     return
                 }
+                if message == .dismissSiri {
+                    guard !peer.automation, peer.profile?.scope == .phone, peer.trustedID != nil
+                    else { throw SecureError.wrongPhase }
+                    endSiri(peer)
+                    return
+                }
                 guard !peer.automation, peer.profile?.scope != .watch,
                       case .spotlightWatch(let isOn) = message else { throw SecureError.wrongPhase }
                 peer.watchesSpotlight = isOn
@@ -484,6 +530,28 @@ public final class RemoteServer: NSObject, @unchecked Sendable {
         }
     }
 
+    /// One pending sample per peer and slider. Read only when the work queue
+    /// is ready, and discard it if trust or the authenticated session changed.
+    private func preview(_ channel: SliderChannel, percent: Int, from peer: Peer) {
+        let transport = peer.central.identifier
+        let token = peer.pendingID
+        guard let job = peer.previews.offer(channel, percent: percent) else { return }
+        system.levels.async { [weak self] in
+            guard let self else { return }
+            let sample: Int? = self.queue.sync {
+                guard let current = self.peers[transport], current.pendingID == token,
+                      let value = current.previews.take(channel, job: job),
+                      let owner = current.trustedID, current.approved, !current.closing,
+                      !self.trustResetBlocked, !self.deniedIDs.contains(owner)
+                else { return nil }
+                return value
+            }
+            if let sample, MacHardware.preview(channel, percent: sample) != nil {
+                DispatchQueue.main.async { self.onSlider?(channel, sample) }
+            }
+        }
+    }
+
     private func accept(_ event: KeyEvent, from peer: Peer) {
         if event.isDown {
             peer.held.insert(event.command)
@@ -533,8 +601,18 @@ public final class RemoteServer: NSObject, @unchecked Sendable {
         }
     }
 
+    private func endSiri(_ peer: Peer) {
+        guard let session = peer.siriSession else { return }
+        peer.siriSession = nil
+        system.dismissSiri(session)
+    }
+
     private func drop(_ peer: Peer) {
-        log.info("drop phone=\(RemoteLog.id(peer.central.identifier)) approved=\(peer.approved) closing=\(peer.closing) queuedNotifications=\(peer.notifications.count)")
+        let now = ProcessInfo.processInfo.systemUptime
+        log.info("drop phone=\(RemoteLog.id(peer.central.identifier)) approved=\(peer.approved) closing=\(peer.closing) "
+            + "durationMs=\(Int((now - peer.created) * 1000)) lastWriteMs=\(Int((now - peer.lastActive) * 1000)) "
+            + "executing=\(peer.executing) siri=\(peer.siriSession != nil) queuedNotifications=\(peer.notifications.count)")
+        endSiri(peer)
         releaseHeld(peer)
         peers.removeValue(forKey: peer.central.identifier)
         peer.session = nil
@@ -627,20 +705,51 @@ public final class RemoteServer: NSObject, @unchecked Sendable {
             try send(.result(id: id, value: MacResult(.failed, "Busy")), to: peer)
             return
         }
+        // A release is a barrier. A new gesture must get its own job after
+        // the commit, never replace an old sample queued before that commit.
+        switch action {
+        case .volume: peer.previews.cancel(.volume)
+        case .brightness: peer.previews.cancel(.brightness)
+        default: break
+        }
         peer.executing = true
         let transport = peer.central.identifier
         let token = peer.pendingID
+        let siriSession: UUID?
+        switch action {
+        case .openSiri, .askSiri:
+            if peer.siriSession == nil { peer.siriSession = UUID() }
+            siriSession = peer.siriSession
+        default: siriSession = nil
+        }
         let expires = ProcessInfo.processInfo.systemUptime + 10
-        system.execute(action, owner: owner, allowed: { [weak self] in
+        system.execute(action, owner: owner, siriSession: siriSession, foregroundPhone: scope == .phone,
+                       allowed: { [weak self] in
             guard let self else { return false }
             return self.queue.sync {
                 guard let current = self.peers[transport] else { return false }
                 return current.pendingID == token && current.approved && !current.closing
                     && !self.trustResetBlocked && !self.deniedIDs.contains(owner)
-                    && ProcessInfo.processInfo.systemUptime < expires
+                    && (siriSession.map { current.siriSession == $0 }
+                        ?? (ProcessInfo.processInfo.systemUptime < expires))
             }
         }) { [weak self] result in
             guard let self else { return }
+            // Delivered from the same serial queue as previews. Match the
+            // indicator to the exact readback even if a preview was dropped.
+            if scope == .phone && result.status == .completed {
+                switch action {
+                case .volume:
+                    if let actual = result.snapshot?.volume {
+                        DispatchQueue.main.async { self.onSlider?(.volume, actual) }
+                    }
+                case .brightness:
+                    if let actual = result.brightness {
+                        DispatchQueue.main.async { self.onSlider?(.brightness, actual) }
+                    }
+                default: break
+                }
+            }
             self.queue.async {
                 guard let current = self.peers[transport], current.pendingID == token,
                       current.approved, !current.closing else { return }

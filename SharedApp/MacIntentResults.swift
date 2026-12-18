@@ -18,6 +18,8 @@ struct MacStatusValue: TransientAppEntity {
     @Property(title: "Wi-Fi Name") var wifiName: String?
     @Property(title: "Wi-Fi Enabled") var wifiEnabled: Bool?
     @Property(title: "Power Source") var power: String?
+    @Property(title: "Screen Locked") var locked: Bool?
+    @Property(title: "Display On") var displayOn: Bool?
     @Property(title: "Success") var success: Bool
     @Property(title: "Status") var status: String
     @Property(title: "Error Message") var error: String?
@@ -30,6 +32,8 @@ struct MacStatusValue: TransientAppEntity {
         battery = result.snapshot?.battery
         wifiName = result.snapshot?.ssid
         wifiEnabled = result.snapshot?.wifi
+        locked = result.screen?.locked
+        displayOn = result.screen?.displayOn
         power = result.snapshot.map { localizedMessage($0.power.rawValue) }
         success = result.succeeded
         status = result.statusText

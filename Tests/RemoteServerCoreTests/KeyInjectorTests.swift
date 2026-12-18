@@ -4,25 +4,29 @@ import XCTest
 @testable import RemoteServerCore
 
 final class KeyInjectorTests: XCTestCase {
-    func testVolumeKeysAndNotches() throws {
-        for target in 0...100 {
-            for current in 0...100 {
-                let plan = VolumeStep(current: Float32(current) / 100, target: target)
-                if current == target { XCTAssertNil(plan); continue }
-                let step = try XCTUnwrap(plan)
-                XCTAssertTrue((0...1).contains(step.anchor))
-                if current > target && target > 0 {
-                    XCTAssertLessThanOrEqual(step.anchor, Float32(current) / 100)
-                }
-                let landing = step.anchor + (step.command == .volumeUp ? 1 : -1) / Float32(16)
-                XCTAssertTrue((0...1).contains(landing))
-                XCTAssertLessThan(abs(landing - Float32(target) / 100), 0.063)
-            }
+    func testSliderReversalKeepsOnlyTheNewestAbsoluteValue() throws {
+        var previews = SliderPreviews()
+        let now = ContinuousClock.now
+        for channel in SliderChannel.allCases {
+            let job = try XCTUnwrap(previews.offer(channel, percent: 70, now: now))
+            XCTAssertNil(previews.offer(channel, percent: 95, now: now))
+            XCTAssertNil(previews.offer(channel, percent: 19, now: now + .milliseconds(90)))
+            XCTAssertEqual(previews.take(channel, job: job, now: now + .milliseconds(110)), 19)
+            XCTAssertNil(previews.take(channel, job: job, now: now + .milliseconds(111)))
         }
-        XCTAssertEqual(VolumeStep(current: 1, target: 0)?.command, .volumeDown)
-        XCTAssertEqual(VolumeStep(current: 0, target: 100)?.command, .volumeUp)
-        XCTAssertNil(VolumeStep(current: .nan, target: 10))
-        XCTAssertNil(VolumeStep(current: 0.2, target: 101))
+    }
+
+    func testReleaseAndExpiryDiscardOnlyStaleSamples() throws {
+        var previews = SliderPreviews()
+        let now = ContinuousClock.now
+        let old = try XCTUnwrap(previews.offer(.volume, percent: 10, now: now))
+        let other = try XCTUnwrap(previews.offer(.brightness, percent: 80, now: now))
+        previews.cancel(.volume)
+        let fresh = try XCTUnwrap(previews.offer(.volume, percent: 5, now: now))
+        XCTAssertNil(previews.take(.volume, job: old, now: now))
+        XCTAssertEqual(previews.take(.volume, job: fresh, now: now), 5)
+        XCTAssertNil(previews.take(.brightness, job: other, now: now + .milliseconds(101)))
+        XCTAssertNotNil(previews.offer(.brightness, percent: 35, now: now + .milliseconds(105)))
     }
 
     func testEveryCommandHasExactlyOneMacAction() {

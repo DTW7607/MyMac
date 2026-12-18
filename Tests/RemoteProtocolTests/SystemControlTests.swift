@@ -70,6 +70,24 @@ final class SystemControlTests: XCTestCase {
         XCTAssertFalse(result.json.contains("password"))
     }
 
+    func testHotspotRequestsAreBoundedAndOnlyAvailableOnTheForegroundPhone() throws {
+        for action: MacAction in [.scanWiFi, .joinHotspot(name: "小明的 iPhone")] {
+            XCTAssertTrue(action.permitted(for: .phone))
+            XCTAssertFalse(action.permitted(for: .automation))
+            XCTAssertFalse(action.permitted(for: .watch))
+            let message = SecureMessage.request(id: 5, action: action)
+            XCTAssertEqual(try SecureMessage(wire: message.encoded()), message)
+        }
+        for name in ["", "  ", "a\nb", String(repeating: "a", count: 129)] {
+            XCTAssertThrowsError(try MacAction.joinHotspot(name: name).validate())
+        }
+        var result = MacResult()
+        XCTAssertEqual(result.json, #"{"status":"completed"}"#)
+        result.hotspots = ["iPhone", "iPad"]
+        let response = SecureMessage.result(id: 5, value: result)
+        XCTAssertEqual(try SecureMessage(wire: response.encoded()), response)
+    }
+
     func testDetailsArePhoneOnlyAndDoNotChangeOldResults() throws {
         let action = MacAction.networkDetails(ssid: "Home")
         XCTAssertTrue(action.permitted(for: .phone))
@@ -84,6 +102,91 @@ final class SystemControlTests: XCTestCase {
         for message in [SecureMessage.request(id: 1, action: action), .result(id: 1, value: result)] {
             XCTAssertEqual(try SecureMessage(wire: message.encoded()), message)
         }
+    }
+
+    func testExtendedDetailsKeepOldEncodingAndScope() throws {
+        let id = UUID()
+        let artwork = MacAction.shortcutArtwork(ids: [id])
+        for action in [artwork, .networkConfiguration(ssid: "Home")] {
+            XCTAssertTrue(action.permitted(for: .phone))
+            XCTAssertFalse(action.permitted(for: .automation))
+            XCTAssertFalse(action.permitted(for: .watch))
+        }
+        for scope: DeviceScope in [.phone, .automation, .watch] {
+            XCTAssertTrue(MacAction.deviceStatus.permitted(for: scope))
+        }
+        var result = MacResult()
+        result.networkDetails = NetworkDetails(ssid: "Home", connected: true)
+        XCTAssertEqual(result.json, #"{"networkDetails":{"connected":true,"ssid":"Home"},"status":"completed"}"#)
+        result.networkDetails?.ipv6 = ["2001:db8::1"]
+        result.networkDetails?.dnsManual = false
+        result.screen = ScreenStatus(locked: true, displayOn: true)
+        for message: SecureMessage in [.request(id: 1, action: .deviceStatus), .request(id: 2, action: artwork),
+                                       .request(id: 3, action: .networkConfiguration(ssid: "Home")),
+                                       .result(id: 3, value: result)] {
+            XCTAssertEqual(try SecureMessage(wire: message.encoded()), message)
+        }
+        for action: MacAction in [.networkConfiguration(ssid: ""), .shortcutArtwork(ids: []),
+                                  .shortcutArtwork(ids: [id, id]), .shortcutArtwork(ids: (0..<5).map { _ in UUID() })] {
+            XCTAssertThrowsError(try SecureMessage.request(id: 1, action: action).encoded())
+        }
+    }
+
+    func testArtworkBatchFitsAndRejectsInvalidMasks() throws {
+        let mask = Data(repeating: 0b00011011, count: 400)
+        var result = MacResult()
+        result.artwork = try (0..<4).map { _ in
+            try XCTUnwrap(ShortcutArtwork(id: UUID(), rgb: 0xffffff, mask: mask))
+        }
+        XCTAssertEqual(result.artwork?.first?.alpha.prefix(4), Data([0, 85, 170, 255]))
+        XCTAssertLessThanOrEqual(result.json.utf8.count, 3000)
+        let message = SecureMessage.result(id: 1, value: result)
+        XCTAssertEqual(try SecureMessage(wire: message.encoded()), message)
+        let invalid = result.json.replacingOccurrences(of: mask.base64EncodedString(), with: "AA==")
+        XCTAssertThrowsError(try JSONDecoder().decode(MacResult.self, from: Data(invalid.utf8)))
+        XCTAssertNil(ShortcutArtwork(id: UUID(), rgb: 0x1000000, mask: mask))
+    }
+
+    func testExternalPowerIsIndependentOfCharging() {
+        for state: MacSnapshot.Power in [.charging, .full, .pluggedIn, .desktop] {
+            XCTAssertTrue(state.onExternalPower)
+        }
+        for state: MacSnapshot.Power in [.unknown, .battery] {
+            XCTAssertFalse(state.onExternalPower)
+        }
+    }
+
+    func testSiriIsPhoneOnlyAndSingleLine() throws {
+        for action: MacAction in [.openSiri, .askSiri(text: "明天天气怎么样？"), .askSiri(text: String(repeating: "a", count: 1024))] {
+            XCTAssertTrue(action.permitted(for: .phone))
+            XCTAssertFalse(action.permitted(for: .watch))
+            XCTAssertFalse(action.permitted(for: .automation))
+            let message = SecureMessage.request(id: 9, action: action)
+            XCTAssertEqual(try SecureMessage(wire: message.encoded()), message)
+        }
+        for input in ["", "   ", "a\nb", "a\0b", String(repeating: "你", count: 342)] {
+            XCTAssertThrowsError(try SecureMessage.request(id: 9, action: .askSiri(text: input)).encoded())
+        }
+    }
+
+    func testInteractiveControlsRequireForegroundPhoneAndBoundedValues() throws {
+        let ids = [UUID(), UUID()]
+        for action: MacAction in [.displayControls, .unlock, .brightness(percent: 0), .brightness(percent: 100),
+                                  .artworkChanges(ids: ids, known: [Data(), Data(repeating: 1, count: 12)])] {
+            XCTAssertTrue(action.permitted(for: .phone))
+            XCTAssertFalse(action.permitted(for: .automation))
+            XCTAssertFalse(action.permitted(for: .watch))
+            let message = SecureMessage.request(id: 1, action: action)
+            XCTAssertEqual(try SecureMessage(wire: message.encoded()), message)
+        }
+        for action: MacAction in [.brightness(percent: -1), .brightness(percent: 101),
+                                  .artworkChanges(ids: ids, known: []),
+                                  .artworkChanges(ids: ids, known: [Data(), Data([1])]),
+                                  .artworkChanges(ids: [ids[0], ids[0]], known: [Data(), Data()])] {
+            XCTAssertThrowsError(try SecureMessage.request(id: 1, action: action).encoded())
+        }
+        let unlock = try SecureMessage.request(id: 1, action: .unlock).encoded()
+        XCTAssertEqual(String(decoding: unlock.dropFirst(9), as: UTF8.self), #"{"unlock":{}}"#)
     }
 
     func testCapabilities() {

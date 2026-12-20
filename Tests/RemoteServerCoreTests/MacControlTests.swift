@@ -9,7 +9,11 @@ final class MacControlTests: XCTestCase, @unchecked Sendable {
     private final class Storage: SecureKeyStore {
         var values: [String: Data] = [:]
         var failWrites = false
-        func load(_ account: String) throws -> Data? { values[account] }
+        var failReads = false
+        func load(_ account: String) throws -> Data? {
+            if failReads { throw SecureError.keychain(-1) }
+            return values[account]
+        }
         func save(_ data: Data, account: String) throws {
             if failWrites { throw SecureError.keychain(-1) }
             values[account] = data
@@ -202,25 +206,51 @@ final class MacControlTests: XCTestCase, @unchecked Sendable {
         XCTAssertTrue(text.hasPrefix(long.output ?? ""))
     }
 
-    func testUnlockRequiresExplicitGrantAndRevocationRemovesLocalSecret() async throws {
+    func testUnlockSettingAppliesToEveryPairedDeviceAndRequiresLiveSession() async throws {
         let storage = Storage()
         let control = MacControl(vault: storage)
         let phone = UUID()
-        let disabled = await run(control, .unlock, device: phone)
-        XCTAssertEqual(disabled.status, .denied)
-        storage.values["screen-unlock.owner"] = Data(phone.uuidString.utf8)
+        let other = UUID()
         storage.values["screen-unlock.local"] = Data("fixture".utf8)
-        let other = await run(control, .unlock, device: UUID())
-        XCTAssertEqual(other.status, .denied)
-        let cancelled = await run(control, .unlock, device: phone, allowed: false)
-        XCTAssertEqual(cancelled.status, .denied)
-        control.revokeUnlock(for: UUID())
-        let saved = try await control.authorizedPhone()
-        XCTAssertEqual(saved, phone)
-        control.revokeUnlock(for: phone)
-        let removed = try await control.authorizedPhone()
-        XCTAssertNil(removed)
+        let disabled = await run(control, .unlock, device: phone)
+        XCTAssertEqual(disabled, .unauthorized)
+        let orphan = await run(control, .displayControls, device: other)
+        XCTAssertEqual(orphan.canUnlock, false)
+
+        for marker in [phone.uuidString, "paired-devices-v1"] {
+            storage.values["screen-unlock.owner"] = Data(marker.utf8)
+            for device in [phone, other] {
+                let status = await run(control, .displayControls, device: device)
+                XCTAssertEqual(status.canUnlock, true)
+                XCTAssertFalse(status.json.contains("fixture"))
+                XCTAssertFalse(status.json.contains(phone.uuidString))
+                let cancelled = await run(control, .unlock, device: device, allowed: false)
+                XCTAssertEqual(cancelled, .unauthorized)
+            }
+            let local = await control.local(.unlock)
+            XCTAssertEqual(local, .unauthorized)
+        }
+        try await control.configureUnlock(password: nil)
         XCTAssertTrue(storage.values.isEmpty)
+        let revoked = await run(control, .displayControls, device: other)
+        XCTAssertEqual(revoked.canUnlock, false)
+    }
+
+    func testInvalidOrUnreadableUnlockSettingDoesNotGrantAccess() async throws {
+        let storage = Storage()
+        let control = MacControl(vault: storage)
+        storage.values["screen-unlock.owner"] = Data("invalid".utf8)
+        for failReads in [false, true] {
+            storage.failReads = failReads
+            let status = await run(control, .displayControls, device: UUID())
+            XCTAssertNil(status.canUnlock)
+            XCTAssertNotNil(status.screen)
+            XCTAssertEqual(status.reason, failReads ? "Keychain access failed. Check the Mac."
+                : "Set up Remote Unlock again in MyMac on your Mac.")
+            let result = await run(control, .unlock, device: UUID())
+            XCTAssertEqual(result.status, .failed)
+        }
+        XCTAssertEqual(storage.values["screen-unlock.owner"], Data("invalid".utf8))
     }
 
     private final class FakeDevice: NSObject {

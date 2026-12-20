@@ -365,7 +365,8 @@ Disconnection always discards this state and requires a new handshake.
 | Discover and select Instant Hotspots | Yes | No | No |
 | Open Siri or ask a question on the unlocked Mac | Yes | No | No |
 | Slider preview (tag 18) | Yes | No | No |
-| Change brightness, display controls, and explicitly granted manual unlock | Yes | No | No |
+| Change brightness | Yes | No | No |
+| Read display controls and request manual unlock when configured on the Mac | Yes | No | Yes |
 | Network details and shortcut artwork | Yes | No | No |
 | Read an individual Mac detail and toggle Wi-Fi power | Yes | Yes | Yes |
 | Full scan, join arbitrary SSID (including confirmed join), supply custom input | Yes | Yes | No |
@@ -434,29 +435,41 @@ accepts the submission and its panel disappears without a readable response,
 return `sent`. This does not confirm execution. An unreadable response from
 a panel that remains open has unknown outcome. No widget or history storage.
 
-The interactive controls marker adds four phone-only tag 15 requests. All
+The interactive controls marker adds four tag 15 requests. All
 existing encoding, authorization, size and replay checks still apply. Older
 peers get no new fields. The tag 17 snapshot format is unchanged.
 
 - `displayControls` returns screen state, optional 0–100 brightness and
-  `canUnlock` for that peer. Without the marker use the previous status
-  request. There is no fallback for brightness changes or unlocking.
+  `canUnlock` for a paired phone or watch. The latter reflects the Mac-wide
+  setting. If reading it fails, omit the flag and include the error in
+  `reason`. Without the marker use the previous status request. There is
+  no fallback for brightness changes or unlocking.
 - `brightness(percent:)` accepts an integer from 0 to 100 and returns the
   measured level when available.
-- `unlock` takes no arguments. Require a separate local grant for the
-  authenticated trusted peer UUID. The stock phone app requests local user
-  authentication each time. This UI check is not a remote attestation.
+- `unlock` takes no arguments. Require a live, approved phone or watch
+  session and Remote Unlock enabled on the Mac. All existing and future
+  paired phones and watches qualify. An automation identity never qualifies.
+  The Mac stores a `paired-devices-v1` marker in the existing
+  `screen-unlock.owner` Keychain slot after saving the local credential.
+  An existing canonical UUID in that slot also indicates completed setup,
+  independent of the original phone. Missing or malformed markers never
+  enable unlock. A saved password alone cannot enable it.
+  Before requesting unlock, the stock apps require a fresh locked screen
+  and positive setting, then local user authentication in the foreground
+  for each gesture. This UI check is not a remote attestation.
   The Mac keeps the login credential locally, checks the locked console
   session and the loginwindow secure field, restricts delivery to that
   process and confirms the result by reading the session state. No global
   typing fallback or automatic resubmission of credentials. A screen saver
   can receive Escape before focus validation. Each input batch targets only
   the verified process. Allow one attempt per ten seconds.
-  Within the same authenticated foreground gesture, the phone can defer
+  Within the same authenticated foreground gesture, the client can defer
   once after an explicit cooldown, local busy result, or a wake or initial
   focus failure before any credential input. Recheck the session, current lock
-  and grant before continuing. Never replay an unknown result, changed secure field, or submitted credential.
-  Forgetting the authorized phone or clearing trust also revokes the grant.
+  and enabled setting before continuing. Never replay an unknown result, changed secure field, or submitted credential.
+  Forgetting a single device revokes its access without changing the shared
+  setting. Disabling Remote Unlock or clearing all trust removes the setting
+  and local password.
 - `artworkChanges(ids:known:)` takes one to four unique shortcut IDs and
   equally many ordered fingerprints. Use empty data on a cache miss, otherwise
   the first 12 bytes of SHA-256 over three RGB bytes followed by the packed
@@ -595,8 +608,9 @@ peer to input, releases held keys, resets partial messages, and attempts encrypt
 revoked notifications before dropping peers. The listener remains enabled if it
 was enabled; this is session revocation, not guaranteed physical BLE disconnection.
 
-Bulk reset deletes only the `peers-v2` Keychain item in one operation, retaining
-the Mac's `identity-v2` and app preferences. With a valid existing identity, this
+Bulk reset deletes the `peers-v2` trust item, retaining the Mac's
+`identity-v2`. It also clears the separate Remote Unlock setting and password
+on the Mac control queue. Success requires both deletions to complete. With a valid existing identity, this
 explicit reset can remove malformed peer records without decoding them. A missing
 identity with a saved peer record, corrupt identity, or Keychain error still fails
 closed; reset never creates or replaces the identity. Repeated resets are safe,

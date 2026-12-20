@@ -1,3 +1,4 @@
+import RemoteClientCore
 import RemoteProtocol
 import SwiftUI
 
@@ -9,6 +10,7 @@ struct MyMacApp: App {
     init() {
         UIDevice.current.beginGeneratingDeviceOrientationNotifications()
         #if DEBUG
+        if RemoteService.isolated { UnlockDiagnostics.record("iPhone unlock diagnostics ready") }
         IntentDiagnostics.runIfRequested()
         #endif
     }

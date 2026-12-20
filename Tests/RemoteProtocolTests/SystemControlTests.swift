@@ -194,9 +194,21 @@ final class SystemControlTests: XCTestCase {
         }
     }
 
+    func testManualUnlockAndScreenReadAllowPairedDevicesOnly() throws {
+        for action: MacAction in [.displayControls, .unlock] {
+            XCTAssertTrue(action.permitted(for: .phone))
+            XCTAssertTrue(action.permitted(for: .watch))
+            XCTAssertFalse(action.permitted(for: .automation))
+            let message = SecureMessage.request(id: 1, action: action)
+            XCTAssertEqual(try SecureMessage(wire: message.encoded()), message)
+        }
+        let unlock = try SecureMessage.request(id: 1, action: .unlock).encoded()
+        XCTAssertEqual(String(decoding: unlock.dropFirst(9), as: UTF8.self), #"{"unlock":{}}"#)
+    }
+
     func testInteractiveControlsRequireForegroundPhoneAndBoundedValues() throws {
         let ids = [UUID(), UUID()]
-        for action: MacAction in [.displayControls, .unlock, .brightness(percent: 0), .brightness(percent: 100),
+        for action: MacAction in [.brightness(percent: 0), .brightness(percent: 100),
                                   .artworkChanges(ids: ids, known: [Data(), Data(repeating: 1, count: 12)])] {
             XCTAssertTrue(action.permitted(for: .phone))
             XCTAssertFalse(action.permitted(for: .automation))
@@ -210,8 +222,6 @@ final class SystemControlTests: XCTestCase {
                                   .artworkChanges(ids: [ids[0], ids[0]], known: [Data(), Data()])] {
             XCTAssertThrowsError(try SecureMessage.request(id: 1, action: action).encoded())
         }
-        let unlock = try SecureMessage.request(id: 1, action: .unlock).encoded()
-        XCTAssertEqual(String(decoding: unlock.dropFirst(9), as: UTF8.self), #"{"unlock":{}}"#)
     }
 
     func testCapabilities() {

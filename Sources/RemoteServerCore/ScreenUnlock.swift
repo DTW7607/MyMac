@@ -5,37 +5,40 @@ import RemoteProtocol
 import RemoteSecurity
 
 extension MacControl {
-    private static let unlockGrant = "screen-unlock.owner"
+    // Keep the existing Keychain slot so disabling also clears older installations.
+    private static let unlockSetting = "screen-unlock.owner"
+    private static let pairedDevices = Data("paired-devices-v1".utf8)
     private static let unlockSecret = "screen-unlock.local"
 
-    func unlockOwner() throws -> UUID? {
-        guard let raw = try vault.load(Self.unlockGrant) else { return nil }
-        guard let id = UUID(uuidString: String(decoding: raw, as: UTF8.self)) else { throw SecureWireError.malformed }
-        return id
+    func unlockEnabled() throws -> Bool {
+        guard let raw = try vault.load(Self.unlockSetting) else { return false }
+        if raw == Self.pairedDevices { return true }
+        // A previously enrolled phone UUID means setup was completed on this Mac.
+        guard let id = UUID(uuidString: String(decoding: raw, as: UTF8.self)),
+              raw == Data(id.uuidString.utf8) else { throw SecureWireError.malformed }
+        return true
     }
 
-    public func authorizedPhone() async throws -> UUID? {
+    public func remoteUnlockEnabled() async throws -> Bool {
         try await withCheckedThrowingContinuation { continuation in
-            work.async { continuation.resume(with: Result { try self.unlockOwner() }) }
+            work.async { continuation.resume(with: Result { try self.unlockEnabled() }) }
         }
     }
 
-    /// Only the local settings window can enroll a single already-paired phone.
-    /// Remove the old owner before changing the credential, even on write failure.
-    public func configureUnlock(phone: UUID?, password: String) async throws {
+    /// The setting is committed only after the credential has been saved.
+    public func configureUnlock(password: String?) async throws {
         try await withCheckedThrowingContinuation { continuation in
             work.async {
                 continuation.resume(with: Result {
-                    if phone != nil {
+                    if let password {
                         guard !password.isEmpty, !password.contains("\0"),
                               MacHardware.screenStatus().locked == false else { throw SecureWireError.malformed }
                     }
-                    try self.vault.delete(Self.unlockGrant)
-                    try self.vault.delete(Self.unlockSecret)
-                    if let phone {
+                    try self.clearUnlock()
+                    if let password {
                         try self.vault.save(Data(password.utf8), account: Self.unlockSecret)
                         do {
-                            try self.vault.save(Data(phone.uuidString.utf8), account: Self.unlockGrant)
+                            try self.vault.save(Self.pairedDevices, account: Self.unlockSetting)
                         } catch {
                             try? self.vault.delete(Self.unlockSecret)
                             throw error
@@ -46,19 +49,20 @@ extension MacControl {
         }
     }
 
-    func revokeUnlock(for id: UUID?) {
-        work.async {
-            guard id == nil || (try? self.unlockOwner()) == id else { return }
-            try? self.vault.delete(Self.unlockGrant)
-            try? self.vault.delete(Self.unlockSecret)
-        }
+    private func clearUnlock() throws {
+        try vault.delete(Self.unlockSetting)
+        try vault.delete(Self.unlockSecret)
+    }
+
+    func revokeUnlock(completion: @escaping @Sendable (Result<Void, Error>) -> Void) {
+        work.async { completion(Result { try self.clearUnlock() }) }
     }
 
     func unlock(owner: UUID?, allowed: () -> Bool) throws -> MacResult {
         let log = RemoteLog(category: "screen-control")
         var stage = "authorization"
         defer { log.info("Unlock finished stage=" + stage) }
-        guard let owner, try unlockOwner() == owner, allowed() else { return .unauthorized }
+        guard owner != nil, allowed(), try unlockEnabled() else { return .unauthorized }
         stage = "console"
         guard MacHardware.screenStatus().locked == true else { return MacResult(.failed, "Mac is not locked.") }
         stage = "accessibility"
@@ -111,8 +115,8 @@ extension MacControl {
             if state.displayOn == false { return MacResult(.failed, "The Mac display did not wake.") }
             return MacResult(.failed, "No focused password field. Show the login screen for this user on your Mac.")
         }
-        stage = "local-grant"
-        guard allowed(), try unlockOwner() == owner else { return .unauthorized }
+        stage = "local-setting"
+        guard allowed(), try unlockEnabled() else { return .unauthorized }
         guard var data = try vault.load(Self.unlockSecret) else { return missing }
         defer { data.resetBytes(in: 0..<data.count) }
         guard let password = String(data: data, encoding: .utf8), !password.isEmpty else { return missing }

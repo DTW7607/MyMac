@@ -60,6 +60,8 @@ private struct DevelopmentPairing: View {
                          : String(localized: "Allows input, Wi-Fi and all current and future Mac shortcuts, even when the phone is locked."))
                         .font(.callout).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+                    Text("Can also unlock this Mac when Remote Unlock is enabled.")
+                        .font(.callout).foregroundStyle(.secondary)
                     Button("Allow \(device.name) (\(device.shortID))") {
                         model.approve(device)
                     }

@@ -196,7 +196,8 @@ public enum MacAction: Sendable, Equatable, Codable {
     public func permitted(for scope: DeviceScope) -> Bool {
         switch self {
         case .scanWiFi, .joinHotspot: return scope == .phone
-        case .displayControls, .brightness, .unlock, .artworkChanges, .openSiri, .askSiri: return scope == .phone
+        case .displayControls, .unlock: return scope == .phone || scope == .watch
+        case .brightness, .artworkChanges, .openSiri, .askSiri: return scope == .phone
         case .save, .delete, .networkDetails, .networkConfiguration, .shortcutArtwork: return scope == .phone
         case .scan, .scanKnown, .join, .joinAutomatic, .joinAndConfirm: return scope != .watch
         case .run(_, let input): return scope != .watch || input == nil

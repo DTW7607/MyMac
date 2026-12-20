@@ -120,11 +120,15 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
     public func perform(_ action: MacAction) async -> MacResult {
         await withCheckedContinuation { continuation in
             queue.async {
+                if action == .unlock {
+                    UnlockDiagnostics.record("BLE request stage=\(self.stage) scope=\(self.scope) background=\(self.background) pending=\(self.pending != nil)")
+                }
                 guard self.stage == .ready else {
                     continuation.resume(returning: MacResult(.failed, "Mac is not connected."))
                     return
                 }
-                guard !self.parkedPhone, action.permitted(for: self.scope) else {
+                guard !self.parkedPhone, action.permitted(for: self.scope),
+                      !(self.background && action == .unlock) else {
                     continuation.resume(returning: .unauthorized)
                     return
                 }
@@ -174,13 +178,19 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
                     case .openSiri, .askSiri: self.siriActive = true
                     default: break
                     }
-                    self.pending = (id, { continuation.resume(returning: $0) })
+                    let unlocking = request == .unlock
+                    if unlocking { UnlockDiagnostics.record("BLE unlock queued") }
+                    self.pending = (id, { result in
+                        if unlocking { UnlockDiagnostics.record("BLE unlock result=\(result.status.rawValue)") }
+                        continuation.resume(returning: result)
+                    })
                     let sessionID = self.generation
                     // Only a Mac supporting cancellation can keep a slow provider request open.
                     let timeout: Int
                     if case .askSiri = request, self.siriDismiss { timeout = 45 } else { timeout = 20 }
                     self.queue.asyncAfter(deadline: .now() + .seconds(timeout)) {
                         guard self.generation == sessionID, self.pending?.id == id else { return }
+                        if unlocking { UnlockDiagnostics.record("BLE unlock receipt timeout") }
                         self.fail("No result received. Check the Mac before retrying.")
                     }
                     self.pump()
@@ -214,6 +224,7 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
         let id: UInt64
         let frames: [Data]
         let characteristic: CBCharacteristic
+        let unlocking: Bool
         let type: CBCharacteristicWriteType
         var index = 0
     }
@@ -613,7 +624,11 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
                 queuedFrames = frameBudget
                 queuedBytes = byteBudget
                 jobs.removeFirst()
-                record = WriteRecord(id: id, frames: frames, characteristic: characteristic, type: job.type)
+                let unlocking: Bool
+                if case .message(.request(_, .unlock)) = job.payload { unlocking = true }
+                else { unlocking = false }
+                record = WriteRecord(id: id, frames: frames, characteristic: characteristic,
+                                     unlocking: unlocking, type: job.type)
                 let generation = self.generation
                 queue.asyncAfter(deadline: .now() + 30) {
                     guard self.generation == generation, self.record?.id == id else { return }
@@ -624,6 +639,7 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
                 if current.type == .withoutResponse, !peripheral.canSendWriteWithoutResponse { return }
                 if current.type == .withResponse {
                     writeOutstanding = true
+                    if current.unlocking && current.index == 0 { UnlockDiagnostics.record("BLE unlock write started") }
                     peripheral.writeValue(current.frames[current.index], for: current.characteristic, type: .withResponse)
                     return
                 }
@@ -1165,6 +1181,10 @@ extension RemoteClient: CBPeripheralDelegate {
               writeOutstanding, var current = record,
               current.type == .withResponse, characteristic === current.characteristic else { return }
         writeOutstanding = false
+        if current.unlocking {
+            if error != nil { UnlockDiagnostics.record("BLE unlock write failed") }
+            else if current.index + 1 == current.frames.count { UnlockDiagnostics.record("BLE unlock write acknowledged") }
+        }
         guard error == nil else {
             log.error("write failed control=\(characteristic === secureControl) stage=\(stage) error=\(RemoteLog.describe(error))")
             fail("Secure write failed. Reconnect to the Mac.")

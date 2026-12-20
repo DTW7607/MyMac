@@ -6,6 +6,22 @@ import RemoteProtocol
 public enum UnlockRetry {
     private static let cooldown: Duration = .seconds(10)
 
+    /// Only a fresh, positive reading can start local authentication.
+    public static func preflight(_ state: MacResult) -> MacResult? {
+        guard state.status == .completed else { return state }
+        guard let locked = state.screen?.locked else {
+            return MacResult(.failed, "Could not confirm the Mac screen lock state.")
+        }
+        guard locked else { return MacResult(.failed, "Mac is not locked.") }
+        guard let enabled = state.canUnlock else {
+            return MacResult(.failed, state.reason ?? "Update MyMac on both devices to use a secure connection.")
+        }
+        guard enabled else {
+            return MacResult(.denied, "Set up Remote Unlock in MyMac Settings on your Mac.")
+        }
+        return nil
+    }
+
     public static func perform(
         lastConfirmed: ContinuousClock.Instant?,
         isCurrent: () -> Bool,
@@ -48,7 +64,7 @@ public enum UnlockRetry {
             guard !Task.isCancelled, isCurrent() else { return nil }
             guard status.status == .completed else { return status }
             if status.screen?.locked == false { return MacResult() }
-            guard status.screen?.locked == true, status.canUnlock == true else { return .unauthorized }
+            if let problem = preflight(status) { return problem }
             if checking >= deadline {
                 guard now() <= deadline + .seconds(2) else { return first }
                 return await request(.unlock)

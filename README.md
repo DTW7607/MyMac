@@ -15,6 +15,6 @@
 1. **构建**　按[构建指南](docs/guide.md#architecture-and-builds)配置签名，运行 `xcodegen generate`，用 Xcode 启动 Mac 和 iPhone 应用。
 2. **配对**　打开蓝牙，核对两端的 10 位配对码，在 Mac 上批准连接。Apple Watch 需单独配对。
 
-仅向可信设备开放系统控制权限。获准的设备可以运行 Mac 上现有和今后新增的所有快捷指令。远程解锁默认关闭，需在 Mac 上单独启用。
+仅向可信设备开放系统控制权限。获准的设备可以运行 Mac 上现有和今后新增的所有快捷指令。远程解锁默认关闭。在 Mac 上配置一次登录密码后，所有已配对的 iPhone 和 Apple Watch 都可以验证身份并请求解锁。
 
 [使用指南](docs/guide.md) · [隐私与权限](PRIVACY.md) · [上游 LazyRemote](https://github.com/ibrahimaltay/lazy-remote-for-desktop) · [MIT 许可](LICENSE)

@@ -99,7 +99,13 @@ public final class MacControl: @unchecked Sendable {
             var state = MacResult()
             state.screen = MacHardware.screenStatus()
             state.brightness = DisplayBrightness.read()
-            state.canUnlock = owner != nil && owner == (try? unlockOwner())
+            do {
+                state.canUnlock = owner == nil ? false : try unlockEnabled()
+            } catch is SecureWireError {
+                state.reason = "Set up Remote Unlock again in MyMac on your Mac."
+            } catch {
+                state.reason = "Keychain access failed. Check the Mac."
+            }
             return state
         case .brightness(let percent):
             guard allowed(), let actual = DisplayBrightness.set(percent) else {

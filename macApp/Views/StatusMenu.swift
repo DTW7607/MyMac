@@ -22,6 +22,7 @@ struct StatusMenu: View {
             ForEach(model.pendingDevices) { device in
                 if let scope = device.scope, let code = device.code {
                     Text(scope == .watch ? String(localized: "Watch · system controls and all Mac shortcuts") : String(localized: "Phone · input, Wi-Fi and all Mac shortcuts when locked"))
+                    Text("Can also unlock this Mac when Remote Unlock is enabled.")
                     Text("Compare code: \(code)")
                 }
                 Button("Allow \(device.name) (\(device.shortID))") {

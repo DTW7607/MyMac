@@ -30,7 +30,6 @@ final class SystemController {
     private(set) var screen: ScreenStatus?
     private(set) var brightness: Int?
     private(set) var brightnessError: String?
-    private(set) var canUnlock = false
     private var brightnessUpdates = VolumeUpdates()
     var brightnessLevel: Int { brightnessUpdates.target ?? brightness ?? 0 }
     var controlsBusy: Bool { busy || adjustingVolume || brightnessUpdates.target != nil }
@@ -59,7 +58,6 @@ final class SystemController {
                     self.volumeUpdates = VolumeUpdates()
                     self.volumeError = nil
                     self.screen = nil
-                    self.canUnlock = false
                     self.resetBrightness()
                     self.actions = []
                     self.shortcutsLoaded = false
@@ -126,7 +124,6 @@ final class SystemController {
             client.dismissSiri()
             session = UUID()
             screen = nil
-            canUnlock = false
             volumeUpdates = VolumeUpdates()
             resetBrightness()
         }
@@ -144,7 +141,6 @@ final class SystemController {
         volumeUpdates = VolumeUpdates()
         resetBrightness()
         screen = nil
-        canUnlock = false
         transitioning = true
         client.stop()
         client.setBackground(!foreground)
@@ -410,17 +406,18 @@ final class SystemController {
         updateWidgetLock(false)
     }
 
-    func refreshDisplay() async {
+    @discardableResult
+    func refreshDisplay() async -> MacResult {
         let original = session
         let result = await requestFromUI(.displayControls)
-        guard connected, original == session, !Task.isCancelled else { return }
+        guard connected, original == session, !Task.isCancelled else { return .disconnected }
         recovery = ConnectionRecovery()
         screen = result.screen
-        canUnlock = result.canUnlock == true
         if brightnessUpdates.target == nil {
             brightness = result.brightness
             if brightness == nil { brightnessError = nil }
         }
+        return result
     }
 
     func perform(_ action: MacAction) {

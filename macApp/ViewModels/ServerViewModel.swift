@@ -155,7 +155,7 @@ final class ServerViewModel {
             let alert = NSAlert()
             alert.alertStyle = .warning
             alert.messageText = String(localized: "Forget all devices?")
-            alert.informativeText = String(localized: "All saved phone and watch approvals will be removed and connected devices will lose access. Reconnect each device and select Allow on this Mac to pair again. Your Mac identity and app settings will be kept.")
+            alert.informativeText = String(localized: "All paired devices will lose access. Remote Unlock will be disabled and its saved password deleted. Your Mac identity will be kept.")
             alert.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = "\r"
             let forgetButton = alert.addButton(withTitle: String(localized: "Forget All Devices"))
             forgetButton.keyEquivalent = ""

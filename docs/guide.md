@@ -66,13 +66,16 @@ shortcuts and its authorized scripts while locked after the first unlock followi
   Tap a card to run it immediately without input.
   Tap its ellipsis for optional text or JSON and an explicit Run button.
 - Remote Unlock is off by default. On the Mac, go to **MyMac Settings →
-  Remote Unlock**, select the paired phone and enter the Mac login password
-  locally. Grant Accessibility access. Tap the closed padlock at the bottom
-  of the home screen and authenticate to unlock. Tap the open padlock to
-  lock immediately. The Mac needs to be awake and at the same user’s login
+  Remote Unlock**, enter the Mac login password locally and grant Accessibility
+  access. This enables manual unlock for **all current and future paired
+  iPhones and Apple Watches**, including when upgrading a Mac previously
+  configured for one phone. Remove any untrusted devices before upgrading.
+  Tap the closed padlock on iPhone or **Unlock Screen** on Apple Watch and
+  authenticate on that device. Tap the open padlock on iPhone to lock
+  immediately. The Mac needs to be awake and at the same user’s login
   screen with a secure password field. If the field cannot be identified,
-  sign in locally. To remove the grant, choose **Disable and Delete Password**
-  in the same settings section.
+  sign in locally. Removing one device leaves the others enabled. **Disable
+  and Delete Password** and **Forget All Devices** both clear the saved password.
 - Open **Wi-Fi** to scan nearby networks from the Mac. While the page is
   active it checks again every 15 seconds when idle. A checkmark indicates
   the current network. **Known Networks** shows nearby networks that match
@@ -94,7 +97,7 @@ shortcuts and its authorized scripts while locked after the first unlock followi
   from separate status reads and can be older than the network reading.
   A lock request alone cannot confirm it. Each device caches its own
   readings, and Bluetooth delivery and WidgetKit refresh can be delayed.
-- On the watch, use lock, volume, Wi-Fi power, **Known Networks** or
+- On the watch, use lock, unlock, volume, Wi-Fi power, **Known Networks** or
   **Actions** to run a shortcut or approved script without dynamic input.
   Scanning all networks and joining new networks require the phone.
 
@@ -219,6 +222,13 @@ xcodebuild -project MyMac.xcodeproj -scheme MyMac-watchOS \
   -configuration Debug -destination 'generic/platform=watchOS Simulator' -derivedDataPath .build/dd -quiet build
 open .build/dd/Build/Products/Debug/MyMac.app
 ```
+
+For manual unlock, compare the `screen-control` category on both devices.
+The client logs authentication, activation, display recheck, BLE write and
+receipt stages. A BLE acknowledgement alone does not confirm an unlock.
+The isolated iPhone Debug build keeps up to 96 recent diagnostic entries
+under `Library/Caches/MyMac-unlock.log` in the app container. Events exclude
+credentials, device names, biometric data and request payloads.
 
 For intermittent BLE loss, compare the iPhone `client` and Mac `server` events
 under `com.altay.lazyremote` in Console. On the iPhone check the link duration,

@@ -341,19 +341,36 @@
         }
       }
     },
-    "All saved phone and watch approvals will be removed and connected devices will lose access. Reconnect each device and select Allow on this Mac to pair again. Your Mac identity and app settings will be kept.": {
+    "All paired iPhones and Apple Watches can request an unlock after identity verification. The login password stays in this Mac’s Keychain. Requires Accessibility.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "All saved phone and watch approvals will be removed and connected devices will lose access. Reconnect each device and select Allow on this Mac to pair again. Your Mac identity and app settings will be kept."
+            "value": "All paired iPhones and Apple Watches can request an unlock after identity verification. The login password stays in this Mac’s Keychain. Requires Accessibility."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "将移除所有手机和手表的授权，已连接的设备将失去访问权限。请重新连接各设备并在此 Mac 上选择“允许”。Mac 身份和应用设置将保留。"
+            "value": "启用后，所有已配对的 iPhone 和 Apple Watch 都能在验证身份后请求解锁。登录密码仅保存在本机钥匙串中。需要辅助功能权限。"
+          }
+        }
+      }
+    },
+    "All paired devices will lose access. Remote Unlock will be disabled and its saved password deleted. Your Mac identity will be kept.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All paired devices will lose access. Remote Unlock will be disabled and its saved password deleted. Your Mac identity will be kept."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有已配对设备将失去访问权限，远程解锁将关闭，已保存的密码将被删除。Mac 身份将保留。"
           }
         }
       }
@@ -664,23 +681,6 @@
         }
       }
     },
-    "Authorized iPhone": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Authorized iPhone"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已授权的 iPhone"
-          }
-        }
-      }
-    },
     "Automatic": {
       "extractionState": "manual",
       "localizations": {
@@ -987,6 +987,23 @@
         }
       }
     },
+    "Can also unlock this Mac when Remote Unlock is enabled.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can also unlock this Mac when Remote Unlock is enabled."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "启用“远程解锁”后，此设备还可解锁这台 Mac。"
+          }
+        }
+      }
+    },
     "Cancel": {
       "extractionState": "manual",
       "localizations": {
@@ -1119,23 +1136,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "选择文件…"
-          }
-        }
-      }
-    },
-    "Choose a paired iPhone": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose a paired iPhone"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "选择已配对的 iPhone"
           }
         }
       }
@@ -1663,6 +1663,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "无法广播安全蓝牙服务。"
+          }
+        }
+      }
+    },
+    "Could not confirm the Mac screen lock state.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not confirm the Mac screen lock state."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法确认 Mac 的锁屏状态，请稍后重试。"
           }
         }
       }
@@ -2343,23 +2360,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "请在“自动化”中展开 MyMac，开启所选应用。"
-          }
-        }
-      }
-    },
-    "Enable this iPhone under Remote Unlock in MyMac Settings on your Mac.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enable this iPhone under Remote Unlock in MyMac Settings on your Mac."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请先在 Mac 的 MyMac 设置中打开“远程解锁”，并授权这台 iPhone。"
           }
         }
       }
@@ -3074,6 +3074,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "语言"
+          }
+        }
+      }
+    },
+    "Set up Remote Unlock in MyMac Settings on your Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up Remote Unlock in MyMac Settings on your Mac."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先在 Mac 的 MyMac 设置中打开“远程解锁”，并保存 Mac 登录密码。"
           }
         }
       }
@@ -6546,23 +6563,6 @@
         }
       }
     },
-    "The login password stays in this Mac’s Keychain. Only the selected phone can request an unlock after identity verification. Requires Accessibility.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The login password stays in this Mac’s Keychain. Only the selected phone can request an unlock after identity verification. Requires Accessibility."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "登录密码仅保存在本机钥匙串中。只有选中的 iPhone 可以在验证身份后请求解锁。需要辅助功能权限。"
-          }
-        }
-      }
-    },
     "The password is sent securely to your Mac to join this network.": {
       "extractionState": "manual",
       "localizations": {
@@ -7035,6 +7035,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "请先解锁并连接已授权的 Mac。"
+          }
+        }
+      }
+    },
+    "Unlock request expired before sending. Tap Unlock again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock request expired before sending. Tap Unlock again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解锁请求已超时，未发送。请再次点按解锁。"
           }
         }
       }

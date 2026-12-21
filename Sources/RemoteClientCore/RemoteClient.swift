@@ -41,6 +41,7 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
     private var watchingSpotlight = false
     private var systemAvailable = false
     private var instantHotspot = false
+    private var hotspotProfiles = false
     private var nativeControls = false
     private var canReadNetworkDetails = false
     private var levelPreview = false
@@ -136,8 +137,9 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
                 switch action {
                 case .displayControls where !self.interactiveControls:
                     request = self.extendedDetails ? .deviceStatus : .status
-                case .scanWiFi where !self.instantHotspot:
-                    request = self.canScanProfiles ? .scanKnown : .scan
+                case .scanWiFiProfiles, .scanWiFi:
+                    request = WiFiNetworks.scanAction(includeProfiles: action == .scanWiFiProfiles && self.hotspotProfiles,
+                                                      instant: self.instantHotspot, known: self.canScanProfiles)
                 case .detail where !self.shortcutControls, .toggleWiFi where !self.shortcutControls,
                      .joinAndConfirm where !self.shortcutControls,
                      .joinHotspot where !self.instantHotspot,
@@ -663,6 +665,7 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
         watchingSpotlight = false
         systemAvailable = false
         instantHotspot = false
+        hotspotProfiles = false
         nativeControls = false
         canReadNetworkDetails = false
         levelPreview = false
@@ -953,7 +956,8 @@ extension RemoteClient: CBPeripheralDelegate {
             RemoteService.secureInputUUID, RemoteService.secureControlUUID, RemoteService.systemV1,
             RemoteService.profileScan, RemoteService.nativeControls, RemoteService.networkDetails,
             RemoteService.extendedDetails, RemoteService.interactiveControls, RemoteService.siriText,
-            RemoteService.levelPreview, RemoteService.siriDismiss, RemoteService.instantHotspot, RemoteService.shortcutControls
+            RemoteService.levelPreview, RemoteService.siriDismiss, RemoteService.instantHotspot,
+            RemoteService.hotspotProfiles, RemoteService.shortcutControls
         ], for: service)
     }
 
@@ -974,6 +978,9 @@ extension RemoteClient: CBPeripheralDelegate {
         systemAvailable = service.characteristics?.contains { $0.uuid == RemoteService.systemV1 && $0.properties.contains(.read) } == true
         instantHotspot = service.characteristics?.contains {
             $0.uuid == RemoteService.instantHotspot && $0.properties.contains(.read)
+        } == true
+        hotspotProfiles = service.characteristics?.contains {
+            $0.uuid == RemoteService.hotspotProfiles && $0.properties.contains(.read)
         } == true
         nativeControls = service.characteristics?.contains {
             $0.uuid == RemoteService.nativeControls && $0.properties.contains(.read)

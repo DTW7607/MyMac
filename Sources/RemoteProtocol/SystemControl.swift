@@ -62,11 +62,14 @@ public struct NearbyNetwork: Codable, Equatable, Sendable {
     public let security: String
     /// Only supplied for profile-aware scans. Never contains a password.
     public let known: Bool?
-    public init(ssid: String, rssi: Int, security: String, known: Bool? = nil) {
+    /// A visible saved hotspot. Only Instant Hotspot discovery permits activation.
+    public let personalHotspot: Bool?
+    public init(ssid: String, rssi: Int, security: String, known: Bool? = nil, personalHotspot: Bool? = nil) {
         self.ssid = ssid
         self.rssi = rssi
         self.security = security
         self.known = known
+        self.personalHotspot = personalHotspot
     }
 }
 
@@ -163,7 +166,7 @@ public enum MacDetail: String, Codable, CaseIterable, Sendable {
 
 public enum MacAction: Sendable, Equatable, Codable {
     case status, lock, scan, scanKnown, presets, actions
-    case scanWiFi, joinHotspot(name: String)
+    case scanWiFi, scanWiFiProfiles, joinHotspot(name: String)
     case knownNetworks, joinKnown(ssid: String), joinAutomatic(ssid: String)
     case networkDetails(ssid: String)
     case networkConfiguration(ssid: String)
@@ -195,7 +198,7 @@ public enum MacAction: Sendable, Equatable, Codable {
 
     public func permitted(for scope: DeviceScope) -> Bool {
         switch self {
-        case .scanWiFi, .joinHotspot: return scope == .phone
+        case .scanWiFi, .scanWiFiProfiles, .joinHotspot: return scope == .phone
         case .displayControls, .unlock: return scope == .phone || scope == .watch
         case .brightness, .artworkChanges, .openSiri, .askSiri: return scope == .phone
         case .save, .delete, .networkDetails, .networkConfiguration, .shortcutArtwork: return scope == .phone

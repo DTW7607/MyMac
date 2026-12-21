@@ -1701,6 +1701,23 @@
         }
       }
     },
+    "Could not join the saved network. Check Wi-Fi on your Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not join the saved network. Check Wi-Fi on your Mac."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法加入已知网络，请检查 Mac 上的无线局域网设置。"
+          }
+        }
+      }
+    },
     "Could not confirm the connected network.": {
       "extractionState": "manual",
       "localizations": {

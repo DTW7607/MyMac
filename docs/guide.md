@@ -81,9 +81,13 @@ shortcuts and its authorized scripts while locked after the first unlock followi
   the current network. **Known Networks** shows nearby networks that match
   macOS profiles. Tap one to use its saved connection. Open networks join
   directly. The phone asks for a password for a new secured network.
-  **Personal Hotspots** lists devices discovered by the Mac through Instant
-  Hotspot. Tap a device to wake its hotspot and submit one join. Pull down
-  to refresh. The Mac handles the switch and any connection failures.
+  **Personal Hotspots** includes devices discovered through Instant Hotspot
+  and visible networks that macOS identifies as saved personal hotspots.
+  Tapping a discovered device wakes it. A saved-only hotspot uses its saved
+  Wi-Fi connection and must already be broadcasting. Pull down to refresh.
+  During a switch the Mac waits for two seconds of stable association before
+  reporting success. Only one device can change Mac Wi-Fi at a time. If the
+  result is unconfirmed, check the current network before trying again.
   MyMac never automatically reconnects to the previous network. Use
   **Other…** to enter a name manually.
   Tap the info button for read-only network details. On the connected

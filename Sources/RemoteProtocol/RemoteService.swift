@@ -30,6 +30,7 @@ public enum RemoteService {
     public static var shortcutControls: CBUUID { CBUUID(string: "00D7BE10-6BF2-4CAF-B010-DAA9BC2B7B0F") }
     public static var extendedDetails: CBUUID { CBUUID(string: "065DA5B2-6A9B-4358-8D97-28BB06D0AF50") }
     public static var instantHotspot: CBUUID { CBUUID(string: "2C81D751-1243-40BE-80A8-B1D9B9E5953F") }
+    public static var hotspotProfiles: CBUUID { CBUUID(string: "9B410250-ED76-4635-A3E3-B9657E2B903D") }
     public static var profileScan: CBUUID { CBUUID(string: "9586D9DC-F22F-49C0-A653-231F66B2474B") }
 
     public static let defaultName = "MyMac"

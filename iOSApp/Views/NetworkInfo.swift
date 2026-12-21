@@ -34,7 +34,7 @@ struct NetworkInfo: View {
                             }
                         }.disabled(joining)
                         if let scan, scan.known == true, scan.security != "open", scan.security != "Enterprise" {
-                            Button("Enter Password…", action: enterPassword)
+                            Button("Enter Password…", action: enterPassword).disabled(joining)
                         }
                     } footer: {
                         if let message { Text(message) }

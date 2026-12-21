@@ -239,7 +239,15 @@ enum MacHardware {
         return "secured"
     }
 
-    static func scan(includeKnown: Bool, onlyKnown: Bool = false, includeHotspots: Bool = false) throws -> MacResult {
+    // CoreWLAN does not expose this hint on every OS. Never infer it from a device name.
+    static func isPersonalHotspot(_ profile: NSObject) -> Bool {
+        let key = "isPersonalHotspot"
+        guard profile.responds(to: NSSelectorFromString(key)) else { return false }
+        return (profile.value(forKey: key) as? NSNumber)?.boolValue == true
+    }
+
+    static func scan(includeKnown: Bool, onlyKnown: Bool = false, includeHotspots: Bool = false,
+                     includeHotspotProfiles: Bool = false) throws -> MacResult {
         guard let card = CWWiFiClient.shared().interface(), card.powerOn() else { return unavailable }
         let browser = includeHotspots ? InstantHotspot.browse() : nil
         defer { browser?.stop() }
@@ -259,12 +267,15 @@ enum MacHardware {
             guard let ssid = network.ssid, !ssid.isEmpty, let data = network.ssidData,
                   data == Data(ssid.utf8) else { continue }
             let profiles = saved[data] ?? []
-            let known = profiles.contains { matches(network, $0) }
+            let matching = profiles.filter { matches(network, $0) }
+            let known = !matching.isEmpty
             let kind = security(network)
             // An open namesake must never hide a secured access point or saved profile.
             if kind == "open" && profiles.contains(where: { $0.security != .none }) { continue }
             if onlyKnown && !known { continue }
-            let candidate = NearbyNetwork(ssid: ssid, rssi: network.rssiValue, security: kind, known: known ? true : nil)
+            let hotspot = includeHotspotProfiles && kind != "open" && matching.contains(where: isPersonalHotspot)
+            let candidate = NearbyNetwork(ssid: ssid, rssi: network.rssiValue, security: kind,
+                                          known: known ? true : nil, personalHotspot: hotspot ? true : nil)
             if let old = strongest[data] {
                 func rank(_ item: NearbyNetwork) -> (Int, Int, Int) {
                     (item.security == "open" ? 0 : 1, item.known == true ? 1 : 0, item.rssi)
@@ -468,7 +479,7 @@ enum MacHardware {
         }
     }
 
-    private static func useSavedNetwork(interface: String, ssid: String) throws {
+    private static func useSavedNetwork(interface: String, ssid: String) throws -> Process {
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/usr/sbin/networksetup")
         task.arguments = ["-setairportnetwork", interface, ssid]
@@ -476,9 +487,11 @@ enum MacHardware {
         task.standardOutput = FileHandle.nullDevice
         task.standardError = FileHandle.nullDevice
         try task.run()
+        WiFiJoinGate.shared.track(task)
+        return task
     }
 
-    static func join(_ ssid: String, mode: JoinMode, useMenu: Bool, confirm: Bool = false,
+    static func join(_ ssid: String, mode: JoinMode, useMenu: Bool,
                      allowed: () -> Bool) throws -> MacResult {
         guard let card = CWWiFiClient.shared().interface(), card.powerOn() else { return unavailable }
         let target = Data(ssid.utf8)
@@ -498,25 +511,25 @@ enum MacHardware {
         let mismatch = MacResult(.failed, "Network security does not match the supplied credentials.")
         if plan == .mismatch { return mismatch }
         if plan == .unavailable { return MacResult(.failed, "This network is no longer known to your Mac.") }
+        let oweTransition = secured.isEmpty && network.supportsSecurity(.oweTransition)
         func connected() -> Bool {
-            let current = card.security()
-            return card.ssidData() == target && current != .unknown && (current == .none) == secured.isEmpty
+            associated(card, target: target, secured: !secured.isEmpty, oweTransition: oweTransition)
         }
-        func receipt() -> MacResult {
-            guard confirm else { return MacResult(.sent) }
+        guard allowed() else { return .unauthorized }
+        if connected() {
             return confirmJoin(target: target, allowed: allowed, associated: connected, snapshot: read)
         }
-        if connected() { return confirm ? receipt() : MacResult(snapshot: read()) }
         guard allowed() else { return .unauthorized }
+        var helper: Process?
         switch plan {
         case .system:
             guard let interface = card.interfaceName else { return noInterface }
             if useMenu, let result = WiFiMenu.submitKnown(ssid, allowed: allowed) {
-                guard confirm, result.status == .sent || result.status == .completed else { return result }
-                return receipt()
+                guard result.status == .sent || result.status == .completed else { return result }
+            } else {
+                guard allowed() else { return .unauthorized }
+                helper = try useSavedNetwork(interface: interface, ssid: ssid)
             }
-            guard allowed() else { return .unauthorized }
-            try useSavedNetwork(interface: interface, ssid: ssid)
         case .ask: return enterprise ? manual : .passwordRequired
         case .password(let password):
             guard !enterprise else { return manual }
@@ -524,23 +537,59 @@ enum MacHardware {
         case .open: try card.associate(to: network, password: nil)
         case .mismatch, .unavailable: return mismatch
         }
-        return receipt()
+        return confirmJoin(target: target, allowed: allowed, associated: connected, snapshot: read,
+                           helper: helper)
     }
 
-    // Shortcuts has no live status view. Observe the single submission without
-    // issuing another join, even if the old SSID disappears during the switch.
+    static func associated(_ card: CWInterface, target: Data, secured: Bool, oweTransition: Bool = false) -> Bool {
+        let current = card.security()
+        return card.ssidData() == target && matchesAssociation(current, secured: secured, oweTransition: oweTransition)
+    }
+
+    // A transition AP can advertise both .none and .oweTransition. Its encrypted
+    // open link is never proof of a password-protected association.
+    static func matchesAssociation(_ current: CWSecurity, secured: Bool, oweTransition: Bool) -> Bool {
+        switch current {
+        case .unknown: false
+        case .none: !secured
+        case .OWE, .oweTransition: !secured && oweTransition
+        default: secured
+        }
+    }
+
+    // A successful process exit alone is not a Wi-Fi receipt. Require two
+    // seconds of matching samples and a fresh snapshot, without resubmission.
     static func confirmJoin(target: Data, allowed: () -> Bool, associated: () -> Bool,
-                            snapshot: () -> MacSnapshot, wait: () -> Void = { Thread.sleep(forTimeInterval: 0.2) }) -> MacResult {
+                            snapshot: () -> MacSnapshot, helper: Process? = nil,
+                            wait: () -> Void = { Thread.sleep(forTimeInterval: 0.2) }) -> MacResult {
+        let log = RemoteLog(category: "wifi")
+        var matches = 0
+        let deadline = ContinuousClock.now + .seconds(6)
         for attempt in 0...30 {
-            guard allowed() else { break }
-            if associated() {
+            guard allowed(), ContinuousClock.now < deadline else { break }
+            let running = helper?.isRunning == true
+            if let helper, !running, helper.terminationReason != .exit || helper.terminationStatus != 0 {
+                log.error("Saved network helper failed, status=\(helper.terminationStatus)")
+                return MacResult(.failed, "Could not join the saved network. Check Wi-Fi on your Mac.")
+            }
+            matches = associated() ? matches + 1 : 0
+            if matches >= 11 && !running {
                 let state = snapshot()
+                guard allowed(), ContinuousClock.now < deadline else { break }
                 if state.wifi == true, state.ssid.map({ Data($0.utf8) }) == target, associated() {
+                    log.info("Wi-Fi association confirmed")
                     return MacResult(snapshot: state)
                 }
+                matches = 0
             }
-            if attempt < 30 { wait() }
+            guard attempt < 30, ContinuousClock.now < deadline else { break }
+            wait()
         }
+        if let helper, helper.isRunning {
+            helper.terminate()
+            log.error("Requested saved network helper termination")
+        }
+        log.error("Wi-Fi association unconfirmed")
         return MacResult(.unknown, "Could not confirm the Wi-Fi connection on your Mac.")
     }
 }

@@ -335,13 +335,15 @@ public final class RemoteServer: NSObject, @unchecked Sendable {
                                                    value: Data([1]), permissions: .readable)
         let hotspots = CBMutableCharacteristic(type: RemoteService.instantHotspot, properties: .read,
                                                value: Data([1]), permissions: .readable)
+        let hotspotProfiles = CBMutableCharacteristic(type: RemoteService.hotspotProfiles, properties: .read,
+                                                      value: Data([1]), permissions: .readable)
         let dismiss = CBMutableCharacteristic(type: RemoteService.siriDismiss, properties: .read,
                                               value: Data([1]), permissions: .readable)
         let siri = CBMutableCharacteristic(type: RemoteService.siriText, properties: .read,
                                              value: Data([1]), permissions: .readable)
         let preview = CBMutableCharacteristic(type: RemoteService.levelPreview, properties: .read,
                                                value: Data([1]), permissions: .readable)
-        service.characteristics = [control, input, marker, profileScan, native, details, extendedDetails, interactive, siri, preview, dismiss, hotspots, shortcuts]
+        service.characteristics = [control, input, marker, profileScan, native, details, extendedDetails, interactive, siri, preview, dismiss, hotspots, shortcuts, hotspotProfiles]
         self.control = control
         manager.removeAllServices()
         manager.add(service)

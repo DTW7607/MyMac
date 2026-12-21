@@ -95,8 +95,20 @@ final class SystemControlTests: XCTestCase {
         XCTAssertFalse(result.json.contains("password"))
     }
 
+    func testSavedHotspotMetadataIsOptInAndLegacyScanBytesAreUnchanged() throws {
+        let old = try SecureMessage.request(id: 1, action: .scanWiFi).encoded()
+        XCTAssertEqual(String(decoding: old.dropFirst(9), as: UTF8.self), #"{"scanWiFi":{}}"#)
+        var result = MacResult()
+        result.networks = [NearbyNetwork(ssid: "Phone", rssi: -51, security: "WPA2", known: true)]
+        XCTAssertFalse(result.json.contains("personalHotspot"))
+        result.networks = [NearbyNetwork(ssid: "Phone", rssi: -51, security: "WPA2", known: true, personalHotspot: true)]
+        let message = SecureMessage.result(id: 7, value: result)
+        XCTAssertEqual(try SecureMessage(wire: message.encoded()), message)
+        XCTAssertTrue(result.json.contains(#""personalHotspot":true"#))
+    }
+
     func testHotspotRequestsAreBoundedAndOnlyAvailableOnTheForegroundPhone() throws {
-        for action: MacAction in [.scanWiFi, .joinHotspot(name: "小明的 iPhone")] {
+        for action: MacAction in [.scanWiFi, .scanWiFiProfiles, .joinHotspot(name: "小明的 iPhone")] {
             XCTAssertTrue(action.permitted(for: .phone))
             XCTAssertFalse(action.permitted(for: .automation))
             XCTAssertFalse(action.permitted(for: .watch))

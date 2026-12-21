@@ -290,9 +290,39 @@ final class MacControlTests: XCTestCase, @unchecked Sendable {
     func testHotspotsCannotBeAccessedFromLocalOrBackgroundRequests() async {
         let control = MacControl(vault: Storage())
         let scan = await control.local(.scanWiFi)
+        let profiles = await control.local(.scanWiFiProfiles)
+        XCTAssertEqual(profiles, .unauthorized)
         let join = await control.local(.joinHotspot(name: "Test"))
         XCTAssertEqual(scan, .unauthorized)
         XCTAssertEqual(join, .unauthorized)
+    }
+
+    func testConcurrentJoinIsRejectedBeforeItCanQueueOnAnotherController() async {
+        let first = MacControl(vault: Storage())
+        let second = MacControl(vault: Storage())
+        let release = DispatchSemaphore(value: 0)
+        let entered = expectation(description: "First request entered its authorization check")
+        let finished = expectation(description: "First request released its reservation")
+        // Neither request is authorized to touch the radio, even if the gate regresses.
+        first.execute(.joinKnown(ssid: "First"), owner: nil, allowed: {
+            entered.fulfill()
+            _ = release.wait(timeout: .now() + 3)
+            return false
+        }) { result in
+            XCTAssertEqual(result, .unauthorized)
+            finished.fulfill()
+        }
+        await fulfillment(of: [entered], timeout: 2)
+        let result: MacResult = await withCheckedContinuation { continuation in
+            second.execute(.joinAutomatic(ssid: "Second"), owner: nil, allowed: { false }) {
+                continuation.resume(returning: $0)
+            }
+        }
+        release.signal()
+        await fulfillment(of: [finished], timeout: 2)
+        XCTAssertEqual(result, MacResult(.failed, "Another action is running."))
+        let after = await second.local(.joinHotspot(name: "No local activation"))
+        XCTAssertEqual(after, .unauthorized)
     }
 
     func testPositiveVolumeClearsKeyboardMuteOnlyWhenNeeded() {
@@ -337,11 +367,11 @@ final class MacControlTests: XCTestCase, @unchecked Sendable {
         state.wifi = true
         var waits = 0
         let result = MacHardware.confirmJoin(target: target, allowed: { true },
-            associated: { state.ssid != nil }, snapshot: { state }) {
+            associated: { state.ssid == "Forget" }, snapshot: { state }) {
                 waits += 1
                 state.ssid = waits == 1 ? "Old" : "Forget"
             }
-        XCTAssertEqual(waits, 2)
+        XCTAssertEqual(waits, 12) // Two polls to find the target, then ten stable intervals.
         XCTAssertEqual(result, MacResult(snapshot: state))
         let lost = MacHardware.confirmJoin(target: target, allowed: { true },
             associated: { false }, snapshot: { XCTFail("No association"); return state }, wait: {})

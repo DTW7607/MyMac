@@ -51,6 +51,7 @@ device-specific grants. Both run with the Mac user's privileges.
 | System controls v1 | `CD8B3751-BD8A-4019-A62A-436D5CCED4F2` | Static read-only marker, byte 1 |
 | Shortcuts details, Wi-Fi toggle and confirmed join | `00D7BE10-6BF2-4CAF-B010-DAA9BC2B7B0F` | Static read-only marker, byte 1 |
 | Instant Hotspot | `2C81D751-1243-40BE-80A8-B1D9B9E5953F` | Static read-only marker, byte 1 |
+| Saved hotspot identification | `9B410250-ED76-4635-A3E3-B9657E2B903D` | Static read-only marker, byte 1 |
 | Profile-aware Wi-Fi scan | `9586D9DC-F22F-49C0-A653-231F66B2474B` | Static read-only marker, byte 1 |
 | Slider previews | `83BD97CA-2765-4C9E-A90A-527C897CC09D` | Static read-only marker, byte 1 |
 | Dismiss Siri | `14300437-53EA-4F97-960E-58C159586CCC` | Static read-only marker, byte 1 |
@@ -417,6 +418,17 @@ The Mac rediscovers a unique matching device before requesting activation.
 Compare the returned name byte-for-byte, require a protected network, and
 keep temporary credentials on the Mac. Do not fall back to ordinary join.
 
+A foreground phone that discovers **both** the Instant Hotspot and saved
+hotspot identification markers can request `{"scanWiFiProfiles":{}}` on the
+same encrypted lane. This extends `scanWiFi` with an optional
+`"personalHotspot":true` on visible, secured `networks` entries matching a
+saved profile marked as a personal hotspot by macOS. Omit it in all other
+responses, including `scanWiFi`. Without the new marker, keep using the
+previously negotiated scan. The hint only affects grouping. An Instant
+Hotspot discovery takes priority for identical name bytes. A saved-only row
+uses `joinKnown` with all profile checks intact. No name-based inference,
+activation or fallback is authorized by the hint.
+
 Only a foreground phone that discovers the Wi-Fi details marker may issue
 a networkDetails(ssid:) request. Tag 16 may include networkDetails only for
 that request. Match raw SSID bytes, report radio fields for a visible network,
@@ -506,12 +518,22 @@ The encrypted lane and request IDs are unchanged.
 - `joinAutomatic(ssid:)` detects the security type on the Mac. Reject open
   namesakes of protected profiles. Avoid SSID-only association when both open
   and secured candidates are present. For protected networks, ask macOS to
-  join using its saved credentials. Return `sent` for a submitted join.
-  An already verified current association can return `completed`.
+  join using its saved credentials. Earlier servers can return `sent` on
+  submission. This carries no association guarantee.
   Unknown protected networks can request interactive password entry. A failed
   saved association must not be interpreted as a missing credential.
   Do not replay the requested join or initiate recovery. The status stream
   reports the actual association independently of submission.
+- All join paths now confirm the target as for `joinAndConfirm`. Within
+  the six-second observation window and live authorization deadline, require
+  matching samples over two seconds, then verify the snapshot and association
+  again. A scanned open network advertising OWE transition may also report an
+  enhanced open link. OWE cannot confirm a password-protected join. Wait for
+  the saved-network helper to exit successfully when used. An explicit helper
+  failure returns `failed`, an unconfirmed submission returns `unknown`, and
+  only a verified target returns `completed` with a fresh snapshot. Concurrent
+  join and Wi-Fi power changes in the same server process are rejected before
+  enqueueing. A helper still exiting after cancellation keeps changes blocked.
 - `actions` returns a UUID-ordered page. If `truncated` is true, request
   `actionPage(after:)` using the last UUID. Resolve scripts for this owner on
   every page. Recheck membership in the local Shortcuts library before launch.

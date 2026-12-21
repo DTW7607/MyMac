@@ -5,6 +5,7 @@ import RemoteProtocol
 public struct WiFiNetworks: Sendable {
     public let current: String?
     public let hotspots: [String]
+    public let savedHotspots: [NearbyNetwork]
     public let known: [NearbyNetwork]
     public let others: [NearbyNetwork]
     private let scans: [Data: NearbyNetwork]
@@ -16,9 +17,16 @@ public struct WiFiNetworks: Sendable {
         if let connected { seen.insert(connected) }
         self.hotspots = hotspots.filter { !$0.isEmpty && seen.insert(Data($0.utf8)).inserted }
         let remaining = nearby.filter { seen.insert(Data($0.ssid.utf8)).inserted }
-        known = remaining.filter { $0.known == true }
+        let saved = remaining.filter { $0.known == true }
+        savedHotspots = saved.filter { $0.personalHotspot == true && $0.security != "open" }
+        known = saved.filter { $0.personalHotspot != true || $0.security == "open" }
         others = remaining.filter { $0.known != true }
         scans = Dictionary(nearby.map { (Data($0.ssid.utf8), $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    public static func scanAction(includeProfiles: Bool, instant: Bool, known: Bool) -> MacAction {
+        if instant { return includeProfiles ? .scanWiFiProfiles : .scanWiFi }
+        return known ? .scanKnown : .scan
     }
 
     /// Only an unknown personal network goes directly to password entry.

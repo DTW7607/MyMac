@@ -27,8 +27,10 @@ public enum RemoteService {
     public static var siriDismiss: CBUUID { CBUUID(string: "14300437-53EA-4F97-960E-58C159586CCC") }
     public static var siriText: CBUUID { CBUUID(string: "6F139BC2-387E-4986-A7AB-4A965A56A3F1") }
     public static var interactiveControls: CBUUID { CBUUID(string: "48555FB0-0C1E-412F-A2DA-50C80D8771D4") }
+    public static var shortcutControls: CBUUID { CBUUID(string: "00D7BE10-6BF2-4CAF-B010-DAA9BC2B7B0F") }
     public static var extendedDetails: CBUUID { CBUUID(string: "065DA5B2-6A9B-4358-8D97-28BB06D0AF50") }
     public static var instantHotspot: CBUUID { CBUUID(string: "2C81D751-1243-40BE-80A8-B1D9B9E5953F") }
+    public static var hotspotProfiles: CBUUID { CBUUID(string: "9B410250-ED76-4635-A3E3-B9657E2B903D") }
     public static var profileScan: CBUUID { CBUUID(string: "9586D9DC-F22F-49C0-A653-231F66B2474B") }
 
     public static let defaultName = "MyMac"

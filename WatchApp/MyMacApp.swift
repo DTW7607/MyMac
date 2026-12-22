@@ -19,8 +19,10 @@ struct MyMacApp: App {
 }
 
 struct WatchPanel: View {
+    @Environment(\.scenePhase) private var phase
     let remote: SystemController
     @State private var forgetting = false
+    @State private var screenControl = ScreenControl()
 
     var body: some View {
         NavigationStack {
@@ -43,6 +45,14 @@ struct WatchPanel: View {
                     Section("Control") {
                         Button("Lock Mac", systemImage: "lock") { remote.perform(.lock) }
                             .disabled(remote.adjustingVolume)
+                        Button {
+                            remote.message = nil
+                            screenControl.changeLock(unlock: true)
+                        } label: {
+                            if screenControl.showProgress { ProgressView() }
+                            else { Label("Unlock Screen", systemImage: "lock.open") }
+                        }
+                        .disabled(remote.adjustingVolume)
                         if remote.cache?.state.volume != nil {
                             Slider(value: Binding(get: { Double(remote.volumeLevel) }, set: remote.adjustVolume),
                                    in: 0...100, step: 5) { Text("Volume") }
@@ -74,7 +84,11 @@ struct WatchPanel: View {
                 Button("Forget Mac", role: .destructive) { forgetting = true }.disabled(remote.adjustingVolume)
             }
             .navigationTitle("MyMac")
-            .disabled(remote.busy && !remote.adjustingVolume)
+            .task(id: remote.connected && phase == .active) {
+                if remote.connected && phase == .active { _ = await remote.requestFromUI(.deviceStatus) }
+            }
+            .disabled(screenControl.busy || (remote.busy && !remote.adjustingVolume))
+            .modifier(ScreenControlEvents(control: screenControl))
             .confirmationDialog("Forget Mac?", isPresented: $forgetting) {
                 Button("Forget Mac", role: .destructive) { remote.client.forgetMac() }
             }

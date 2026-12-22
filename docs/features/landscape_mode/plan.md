@@ -1,6 +1,6 @@
 # Landscape mode
 
-Status: in progress
+Status: shipped ([LazyRemote 2.2](../../releases/v2.2.0-beta.1.md))
 
 ## Goal
 

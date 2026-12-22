@@ -55,7 +55,16 @@ public final class MacControl: @unchecked Sendable {
 
     func execute(_ action: MacAction, owner: UUID?, siriSession: UUID? = nil,
                  foregroundPhone: Bool = false, allowed: @escaping @Sendable () -> Bool,
-                 completion: @escaping @Sendable (MacResult) -> Void) {
+                 completion reply: @escaping @Sendable (MacResult) -> Void) {
+        let reserved = WiFiJoinGate.requiresReservation(action)
+        guard !reserved || WiFiJoinGate.shared.reserve() else {
+            work.async { reply(MacResult(.failed, "Another action is running.")) }
+            return
+        }
+        let completion: @Sendable (MacResult) -> Void = { result in
+            if reserved { WiFiJoinGate.shared.release() }
+            reply(result)
+        }
         let startBy = ContinuousClock.now + .seconds(10)
         let executor: DispatchQueue = switch action {
         case .openSiri, .askSiri: siriWork
@@ -89,6 +98,7 @@ public final class MacControl: @unchecked Sendable {
     private func apply(_ action: MacAction, owner: UUID?, foregroundPhone: Bool, allowed: () -> Bool) throws -> MacResult {
         switch action {
         case .status: return MacResult(snapshot: MacHardware.read())
+        case .detail(let field): return MacHardware.detail(field)
         case .deviceStatus:
             var result = MacResult(snapshot: MacHardware.read())
             result.screen = MacHardware.screenStatus()
@@ -98,7 +108,13 @@ public final class MacControl: @unchecked Sendable {
             var state = MacResult()
             state.screen = MacHardware.screenStatus()
             state.brightness = DisplayBrightness.read()
-            state.canUnlock = owner != nil && owner == (try? unlockOwner())
+            do {
+                state.canUnlock = owner == nil ? false : try unlockEnabled()
+            } catch is SecureWireError {
+                state.reason = "Set up Remote Unlock again in MyMac on your Mac."
+            } catch {
+                state.reason = "Keychain access failed. Check the Mac."
+            }
             return state
         case .brightness(let percent):
             guard allowed(), let actual = DisplayBrightness.set(percent) else {
@@ -141,14 +157,19 @@ public final class MacControl: @unchecked Sendable {
             state.volume = actual
             return MacResult(snapshot: state)
         case .lock: return MacHardware.lock()
-        case .scanWiFi:
+        case .scanWiFi, .scanWiFiProfiles:
             guard foregroundPhone, allowed() else { return .unauthorized }
-            return try MacHardware.scan(includeKnown: true, includeHotspots: true)
+            return try MacHardware.scan(includeKnown: true, includeHotspots: true,
+                                        includeHotspotProfiles: action == .scanWiFiProfiles)
         case .joinHotspot(let name):
             guard foregroundPhone, allowed() else { return .unauthorized }
             return try InstantHotspot.join(name, allowed: allowed)
         case .scan, .scanKnown: return try MacHardware.scan(includeKnown: action == .scanKnown)
         case .wifi(let enabled): return try MacHardware.wifi(enabled)
+        case .toggleWiFi: return try MacHardware.wifi(nil)
+        case .joinAndConfirm(let ssid, let password):
+            let mode: MacHardware.JoinMode = password.map { .password($0) } ?? .automatic
+            return try MacHardware.join(ssid, mode: mode, useMenu: true, allowed: allowed)
         case .networkDetails(let ssid): return try MacHardware.details(ssid)
         case .knownNetworks: return try MacHardware.scan(includeKnown: true, onlyKnown: true)
         case .joinKnown(let ssid): return try MacHardware.join(ssid, mode: .known, useMenu: foregroundPhone, allowed: allowed)

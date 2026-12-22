@@ -49,7 +49,9 @@ device-specific grants. Both run with the Mac user's privileges.
 | Secure control | `64B1C682-BC10-48CF-93F5-8242F02396DD` | Client write with response; server notify |
 | Secure input | `3F728627-E19A-4DF6-84CB-81E06DA0C7E9` | Client write with/without response |
 | System controls v1 | `CD8B3751-BD8A-4019-A62A-436D5CCED4F2` | Static read-only marker, byte 1 |
+| Shortcuts details, Wi-Fi toggle and confirmed join | `00D7BE10-6BF2-4CAF-B010-DAA9BC2B7B0F` | Static read-only marker, byte 1 |
 | Instant Hotspot | `2C81D751-1243-40BE-80A8-B1D9B9E5953F` | Static read-only marker, byte 1 |
+| Saved hotspot identification | `9B410250-ED76-4635-A3E3-B9657E2B903D` | Static read-only marker, byte 1 |
 | Profile-aware Wi-Fi scan | `9586D9DC-F22F-49C0-A653-231F66B2474B` | Static read-only marker, byte 1 |
 | Slider previews | `83BD97CA-2765-4C9E-A90A-527C897CC09D` | Static read-only marker, byte 1 |
 | Dismiss Siri | `14300437-53EA-4F97-960E-58C159586CCC` | Static read-only marker, byte 1 |
@@ -364,9 +366,11 @@ Disconnection always discards this state and requires a new handshake.
 | Discover and select Instant Hotspots | Yes | No | No |
 | Open Siri or ask a question on the unlocked Mac | Yes | No | No |
 | Slider preview (tag 18) | Yes | No | No |
-| Brightness, display controls, and explicitly granted manual unlock | Yes | No | No |
+| Change brightness | Yes | No | No |
+| Read display controls and request manual unlock when configured on the Mac | Yes | No | Yes |
 | Network details and shortcut artwork | Yes | No | No |
-| Full scan, join arbitrary SSID, supply custom input | Yes | Yes | No |
+| Read an individual Mac detail and toggle Wi-Fi power | Yes | Yes | Yes |
+| Full scan, join arbitrary SSID (including confirmed join), supply custom input | Yes | Yes | No |
 | Status, lock, volume, Wi-Fi power, list/join nearby known networks, list/run shortcuts and granted scripts | Yes | Yes | Yes |
 
 Validate at both endpoints. Volume is 0..100, SSID is 1..32 UTF-8 bytes,
@@ -374,6 +378,28 @@ password at most 256 bytes, neither may contain NUL. Omitted join password
 in `join` requests a protected network using Mac-managed credentials. An
 explicit empty password requests an open network. A nonempty password passes
 only to CoreWLAN, never as a process argument.
+
+For the Shortcuts marker, use these additional tag 15 actions and the
+existing tag 16 result shape. Without the marker fail locally with an update
+requirement. No changes to tag 17, old actions, or widget storage.
+
+- `detail(field:)` takes one case of `MacDetail` and returns only its value in
+  `output`. The fields are `name`, `hostName`, `model`, `systemVersion`, `build`,
+  `screenWidth`, `screenHeight` (main display points), `brightness` (0–100),
+  `appearance` (Light or Dark) and `muted` (true or false). Unavailable fields
+  return a failure. Reading brightness grants no display control.
+- `toggleWiFi` reads power on the serialized Mac control queue, inverts it once
+  and verifies the result in a fresh snapshot. Never replay a toggle.
+- `joinAndConfirm(ssid:password:)` requires phone or automation scope. Apply
+  the same size, NUL, profile and security checks as an ordinary join. Omit
+  the password for automatic selection. A supplied password is for a secured
+  network only. Both scopes may select a matching saved network via the
+  unlocked Mac's Wi-Fi menu. Require Accessibility and an exact known row.
+  No second submission after pressing a row. Observe for up to six seconds,
+  subject to the live authorization deadline. Only report `completed` with
+  a fresh snapshot matching the SSID bytes and a verified association with
+  the expected open or secured state. An unconfirmed submission is `unknown`.
+  No Internet reachability check, recovery or retry.
 
 The additional read-only profile scan marker allows a phone or automation
 client to request `{"scanKnown":{}}` on the encrypted request lane. The Mac can
@@ -391,6 +417,17 @@ Require a nonblank name of 1–128 UTF-8 bytes without control characters.
 The Mac rediscovers a unique matching device before requesting activation.
 Compare the returned name byte-for-byte, require a protected network, and
 keep temporary credentials on the Mac. Do not fall back to ordinary join.
+
+A foreground phone that discovers **both** the Instant Hotspot and saved
+hotspot identification markers can request `{"scanWiFiProfiles":{}}` on the
+same encrypted lane. This extends `scanWiFi` with an optional
+`"personalHotspot":true` on visible, secured `networks` entries matching a
+saved profile marked as a personal hotspot by macOS. Omit it in all other
+responses, including `scanWiFi`. Without the new marker, keep using the
+previously negotiated scan. The hint only affects grouping. An Instant
+Hotspot discovery takes priority for identical name bytes. A saved-only row
+uses `joinKnown` with all profile checks intact. No name-based inference,
+activation or fallback is authorized by the hint.
 
 Only a foreground phone that discovers the Wi-Fi details marker may issue
 a networkDetails(ssid:) request. Tag 16 may include networkDetails only for
@@ -410,29 +447,41 @@ accepts the submission and its panel disappears without a readable response,
 return `sent`. This does not confirm execution. An unreadable response from
 a panel that remains open has unknown outcome. No widget or history storage.
 
-The interactive controls marker adds four phone-only tag 15 requests. All
+The interactive controls marker adds four tag 15 requests. All
 existing encoding, authorization, size and replay checks still apply. Older
-peers get no new fields. No new data is added to snapshots or widget storage.
+peers get no new fields. The tag 17 snapshot format is unchanged.
 
 - `displayControls` returns screen state, optional 0–100 brightness and
-  `canUnlock` for that peer. Without the marker use the previous status
-  request. There is no fallback for brightness changes or unlocking.
+  `canUnlock` for a paired phone or watch. The latter reflects the Mac-wide
+  setting. If reading it fails, omit the flag and include the error in
+  `reason`. Without the marker use the previous status request. There is
+  no fallback for brightness changes or unlocking.
 - `brightness(percent:)` accepts an integer from 0 to 100 and returns the
   measured level when available.
-- `unlock` takes no arguments. Require a separate local grant for the
-  authenticated trusted peer UUID. The stock phone app requests local user
-  authentication each time. This UI check is not a remote attestation.
+- `unlock` takes no arguments. Require a live, approved phone or watch
+  session and Remote Unlock enabled on the Mac. All existing and future
+  paired phones and watches qualify. An automation identity never qualifies.
+  The Mac stores a `paired-devices-v1` marker in the existing
+  `screen-unlock.owner` Keychain slot after saving the local credential.
+  An existing canonical UUID in that slot also indicates completed setup,
+  independent of the original phone. Missing or malformed markers never
+  enable unlock. A saved password alone cannot enable it.
+  Before requesting unlock, the stock apps require a fresh locked screen
+  and positive setting, then local user authentication in the foreground
+  for each gesture. This UI check is not a remote attestation.
   The Mac keeps the login credential locally, checks the locked console
   session and the loginwindow secure field, restricts delivery to that
   process and confirms the result by reading the session state. No global
   typing fallback or automatic resubmission of credentials. A screen saver
   can receive Escape before focus validation. Each input batch targets only
   the verified process. Allow one attempt per ten seconds.
-  Within the same authenticated foreground gesture, the phone can defer
+  Within the same authenticated foreground gesture, the client can defer
   once after an explicit cooldown, local busy result, or a wake or initial
   focus failure before any credential input. Recheck the session, current lock
-  and grant before continuing. Never replay an unknown result, changed secure field, or submitted credential.
-  Forgetting the authorized phone or clearing trust also revokes the grant.
+  and enabled setting before continuing. Never replay an unknown result, changed secure field, or submitted credential.
+  Forgetting a single device revokes its access without changing the shared
+  setting. Disabling Remote Unlock or clearing all trust removes the setting
+  and local password.
 - `artworkChanges(ids:known:)` takes one to four unique shortcut IDs and
   equally many ordered fingerprints. Use empty data on a cache miss, otherwise
   the first 12 bytes of SHA-256 over three RGB bytes followed by the packed
@@ -469,12 +518,22 @@ The encrypted lane and request IDs are unchanged.
 - `joinAutomatic(ssid:)` detects the security type on the Mac. Reject open
   namesakes of protected profiles. Avoid SSID-only association when both open
   and secured candidates are present. For protected networks, ask macOS to
-  join using its saved credentials. Return `sent` for a submitted join.
-  An already verified current association can return `completed`.
+  join using its saved credentials. Earlier servers can return `sent` on
+  submission. This carries no association guarantee.
   Unknown protected networks can request interactive password entry. A failed
   saved association must not be interpreted as a missing credential.
   Do not replay the requested join or initiate recovery. The status stream
   reports the actual association independently of submission.
+- All join paths now confirm the target as for `joinAndConfirm`. Within
+  the six-second observation window and live authorization deadline, require
+  matching samples over two seconds, then verify the snapshot and association
+  again. A scanned open network advertising OWE transition may also report an
+  enhanced open link. OWE cannot confirm a password-protected join. Wait for
+  the saved-network helper to exit successfully when used. An explicit helper
+  failure returns `failed`, an unconfirmed submission returns `unknown`, and
+  only a verified target returns `completed` with a fresh snapshot. Concurrent
+  join and Wi-Fi power changes in the same server process are rejected before
+  enqueueing. A helper still exiting after cancellation keeps changes blocked.
 - `actions` returns a UUID-ordered page. If `truncated` is true, request
   `actionPage(after:)` using the last UUID. Resolve scripts for this owner on
   every page. Recheck membership in the local Shortcuts library before launch.
@@ -506,8 +565,12 @@ acknowledges event posting. Losing a pending receipt leaves the outcome unknown.
 
 The Mac samples status once a second while scoped peers are approved. Push
 changes and a 300-second refresh when the peer is idle with no queued
-notifications. Clients cache only the last snapshot, Mac name and timestamp
-in their local widget group. A received revocation or Forget clears the cache.
+notifications. Clients cache the last snapshot, Mac name, snapshot timestamp
+and optional lock state in their local widget group. The lock value comes
+from a separate authenticated screen reading or confirmed unlock, never
+from a lock dispatch receipt. It is for display only and is not part of tag 17.
+No display power or unlock authorization is cached in the widget group.
+A received revocation or Forget clears the cache.
 An offline device may retain the last reading. No password, script input,
 command output or key is placed in the widget group.
 
@@ -567,8 +630,9 @@ peer to input, releases held keys, resets partial messages, and attempts encrypt
 revoked notifications before dropping peers. The listener remains enabled if it
 was enabled; this is session revocation, not guaranteed physical BLE disconnection.
 
-Bulk reset deletes only the `peers-v2` Keychain item in one operation, retaining
-the Mac's `identity-v2` and app preferences. With a valid existing identity, this
+Bulk reset deletes the `peers-v2` trust item, retaining the Mac's
+`identity-v2`. It also clears the separate Remote Unlock setting and password
+on the Mac control queue. Success requires both deletions to complete. With a valid existing identity, this
 explicit reset can remove malformed peer records without decoding them. A missing
 identity with a saved peer record, corrupt identity, or Keychain error still fails
 closed; reset never creates or replaces the identity. Repeated resets are safe,

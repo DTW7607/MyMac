@@ -22,7 +22,6 @@ struct AutomationAccess: View {
                     else if status == OSStatus(errAEEventNotPermitted) { Text("Denied").foregroundStyle(.orange) }
                     else { Text("As needed").foregroundStyle(.secondary) }
                     Spacer()
-                    Button("Open Settings") { center.open("Privacy_Automation") }
                 }
                 Text("Allow Shortcuts Events to show original shortcut icons and colors. For scripts, open the target app, select it below and request access.")
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -33,8 +32,12 @@ struct AutomationAccess: View {
                             Text(verbatim: apps[id] ?? id).tag(id)
                         }
                     }.labelsHidden().disabled(checking)
-                    Button("Request Access") { check(prompt: true) }
-                        .disabled(selection.isEmpty || checking || status == OSStatus(noErr))
+                    if status == OSStatus(errAEEventNotPermitted) {
+                        Button("System Settings…") { center.open("Privacy_Automation") }
+                    } else if status != OSStatus(noErr) {
+                        Button("Request Access") { check(prompt: true) }
+                            .disabled(selection.isEmpty || checking)
+                    }
                 }
                 if checking { Text("Waiting for permission from macOS…").foregroundStyle(.secondary) }
                 else if status == OSStatus(errAEEventNotPermitted) {

@@ -21,12 +21,8 @@ enum IntentDiagnostics {
                 let initial = status.value
                 let cached = SystemController.shared.cache
                 let actual = cached?.state
-                if var value = cached {
-                    report["widgetOnline"] = String(value.isOnline(at: .now))
-                    report["widgetExpires"] = String(!value.isOnline(at: value.time.addingTimeInterval(360)))
-                    value.onlineUntil = nil
-                    report["widgetDisconnect"] = String(!value.isOnline(at: .now))
-                }
+                report["widgetLock"] = String(initial?.locked != nil && initial?.locked == cached?.locked
+                    && SnapshotCache.latest?.locked == cached?.locked)
                 report["status"] = String(initial?.success == true)
                 report["snapshot"] = String(actual != nil && initial?.volume == actual?.volume
                     && initial?.battery == actual?.battery && initial?.wifiName == actual?.ssid
@@ -38,8 +34,12 @@ enum IntentDiagnostics {
                 report["actions"] = listing.status.rawValue
                 report["count"] = String(listing.actions?.count ?? 0)
                 let networks = try await ScanMacNetworks().perform()
-                report["scan"] = String(networks.value?.success == true &&
-                    networks.value?.names == networks.value?.networks.map(\.wifiName))
+                report["scanCount"] = String(networks.value?.count ?? 0)
+                report["scan"] = String(networks.value?.isEmpty == false &&
+                    networks.value?.allSatisfy { !$0.wifiName.isEmpty } == true)
+                let detail = GetMacDetails()
+                detail.detail = .name
+                report["detail"] = String(try await detail.perform().value?.isEmpty == false)
                 // Invalid identifier exercises the failure path without executing anything.
                 let invalid = RunMacOperation()
                 invalid.operation = OperationOption(id: "invalid", name: "Invalid")

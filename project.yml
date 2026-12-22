@@ -33,8 +33,8 @@ targets:
       properties:
         CFBundleDisplayName: $(LAZY_DISPLAY_NAME)
         LazyIsolatedBuild: $(LAZY_ISOLATED_BUILD)
-        CFBundleShortVersionString: "2.2"
-        CFBundleVersion: "18"
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "19"
         LazyStatusGroup: $(LAZY_STATUS_GROUP)
         NSMicrophoneUsageDescription: Use the microphone to dictate a question on this iPhone.
         NSSpeechRecognitionUsageDescription: Convert speech to editable text on this iPhone before sending it to your Mac.
@@ -81,8 +81,8 @@ targets:
       properties:
         CFBundleDisplayName: $(LAZY_DISPLAY_NAME)
         LazyIsolatedBuild: $(LAZY_ISOLATED_BUILD)
-        CFBundleShortVersionString: "2.2"
-        CFBundleVersion: "7"
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "8"
         NSLocationUsageDescription: Allow access to read and scan Wi-Fi networks on this Mac.
         NSLocationWhenInUseUsageDescription: Allow access to read and scan Wi-Fi networks on this Mac.
         NSAppleEventsUsageDescription: Read shortcut colors and icons and let authorized scripts control the apps you choose.
@@ -103,6 +103,10 @@ targets:
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(LAZY_PAIRING_$(LAZY_ISOLATED_BUILD))
         CODE_SIGN_ENTITLEMENTS: Config/Mac.entitlements
         SWIFT_VERSION: "6.0"
+      configs:
+        Release:
+          CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
+          LAZY_MAC_ID: io.github.DTW7607.MyMac.mac
     dependencies:
       - package: MyMac
         product: RemoteProtocol
@@ -125,8 +129,8 @@ targets:
       properties:
         CFBundleDisplayName: $(LAZY_DISPLAY_NAME)
         LazyIsolatedBuild: $(LAZY_ISOLATED_BUILD)
-        CFBundleShortVersionString: "2.2"
-        CFBundleVersion: "18"
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "19"
         LazyStatusGroup: $(LAZY_STATUS_GROUP)
         WKApplication: true
         WKCompanionAppBundleIdentifier: $(LAZY_APP_ID)
@@ -162,8 +166,8 @@ targets:
       path: StatusWidget/PhoneStatus.plist
       properties:
         CFBundleDisplayName: Mac Status
-        CFBundleShortVersionString: "2.2"
-        CFBundleVersion: "18"
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "19"
         LazyStatusGroup: $(LAZY_STATUS_GROUP)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
@@ -190,8 +194,8 @@ targets:
       path: StatusWidget/WatchStatus.plist
       properties:
         CFBundleDisplayName: Mac Status
-        CFBundleShortVersionString: "2.2"
-        CFBundleVersion: "18"
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "19"
         LazyStatusGroup: $(LAZY_STATUS_GROUP)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension

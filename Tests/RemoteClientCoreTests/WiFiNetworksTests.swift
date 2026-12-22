@@ -35,6 +35,30 @@ final class WiFiNetworksTests: XCTestCase {
         XCTAssertTrue(list.known.isEmpty)
     }
 
+    func testScanNegotiatesOnlyAdvertisedFeatures() {
+        XCTAssertEqual(WiFiNetworks.scanAction(includeProfiles: true, instant: true, known: true), .scanWiFiProfiles)
+        XCTAssertEqual(WiFiNetworks.scanAction(includeProfiles: false, instant: true, known: true), .scanWiFi)
+        XCTAssertEqual(WiFiNetworks.scanAction(includeProfiles: true, instant: false, known: true), .scanKnown)
+        XCTAssertEqual(WiFiNetworks.scanAction(includeProfiles: true, instant: false, known: false), .scan)
+    }
+
+    func testVisibleSavedHotspotKeepsKnownJoinAndInstantDiscoveryTakesPriority() {
+        let phone = NearbyNetwork(ssid: "Phone", rssi: -50, security: "WPA2", known: true, personalHotspot: true)
+        let other = NearbyNetwork(ssid: "iPhone 17", rssi: -61, security: "WPA2", known: true)
+        let open = NearbyNetwork(ssid: "Campus", rssi: -40, security: "open", known: true, personalHotspot: true)
+        let list = WiFiNetworks(current: nil, nearby: [phone, phone, other, open])
+        XCTAssertEqual(list.savedHotspots, [phone])
+        XCTAssertEqual(list.known, [other, open])
+        XCTAssertTrue(list.hotspots.isEmpty)
+        XCTAssertEqual(WiFiNetworks.joinAction(for: phone), .joinKnown(ssid: "Phone"))
+        let instant = WiFiNetworks(current: nil, nearby: [phone], hotspots: ["Phone"])
+        XCTAssertEqual(instant.hotspots, ["Phone"])
+        XCTAssertTrue(instant.savedHotspots.isEmpty)
+        XCTAssertTrue(instant.known.isEmpty)
+        let current = WiFiNetworks(current: "Phone", nearby: [phone], hotspots: ["Phone"])
+        XCTAssertTrue(current.hotspots.isEmpty && current.savedHotspots.isEmpty && current.known.isEmpty)
+    }
+
     func testRadioStartupWarningClearsOnConnectionAndSuccessfulRescan() {
         var state = WiFiScan()
         var partial = MacResult(.completed, "Turn on Wi-Fi and allow Location on the Mac.")

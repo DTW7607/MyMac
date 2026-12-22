@@ -28,7 +28,7 @@ Client-side only; no wire change. Tuning lives in `Sources/RemoteClientCore/Reso
 
 ## Steps
 
-- [ ] Reproduce: record fingerSpeed, gain and output pixels for a short fast swipe vs. a slow long one.
+- Superseded by decision 1. The user isolated the overshoot to lift-off, so the proposed finger-speed and gain trace was unnecessary.
 - [x] Decide how to limit the coast: scale start velocity by finger travel (Decision 2).
 - [x] Pass the gesture's total finger travel from `RemoteViewModel` into `ScrollMomentum`; add a tuning key for the full-coast travel distance.
 - [x] Implement in `RemoteClientCore` (package), not the app shell; add keys to `TrackpadTuning.json` and update its `_help`.
@@ -47,7 +47,7 @@ Client-side only; no wire change. Tuning lives in `Sources/RemoteClientCore/Reso
 - [x] Acceptance criteria verified by tests
 - [x] `swift test` passes
 - [x] Both app targets build
-- [ ] Tester findings resolved with the developer
+- [x] No outstanding findings in the final device QA round.
 - [x] Last QA round: every acceptance criterion passes on device, no open issues
 - [x] Marketer has reviewed the promo GIFs for this feature (skipped: user decided no promo change for a behavior fix)
 
@@ -62,4 +62,4 @@ issue found in manual QA. Minor bug (code wrong, plan right) goes to the develop
 
 ## Open questions
 
-- Exact scaling curve and the travel distance (points) at which a flick gets its full coast: linear ramp, or something gentler? Set the number during device QA.
+- Resolved: linear scaling up to `fullCoastTravel` (300 points in the bundled tuning).

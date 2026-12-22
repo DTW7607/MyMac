@@ -119,7 +119,9 @@ final class InstantHotspot: NSObject {
                 .max(by: { $0.rssiValue < $1.rssiValue }) {
                 guard allowed() else { return .unauthorized }
                 try card.associate(to: network, password: password)
-                return MacResult(.sent)
+                return MacHardware.confirmJoin(target: target, allowed: allowed, associated: {
+                    MacHardware.associated(card, target: target, secured: true)
+                }, snapshot: MacHardware.read)
             }
             if attempt < 2 { Thread.sleep(forTimeInterval: 0.4) }
         }

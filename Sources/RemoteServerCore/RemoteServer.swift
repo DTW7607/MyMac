@@ -45,6 +45,7 @@ public final class RemoteServer: NSObject, @unchecked Sendable {
 
     public var onTrustReset: ((TrustResetResult) -> Void)?
     private(set) var trustResetBlocked = false
+    private var resettingTrust = false
 
     private final class Peer {
         let central: CBCentral
@@ -90,7 +91,23 @@ public final class RemoteServer: NSObject, @unchecked Sendable {
 
     private let queue = DispatchQueue(label: "remote.server")
     private let log = RemoteLog(category: "server")
-    private let serviceName: String
+    private let serviceName: String?
+
+    // Re-read on every publication, including a service restart after a rename.
+    static func advertisingName(override: String?, computerName: String?) -> String {
+        for candidate in [override, computerName] {
+            guard let candidate else { continue }
+            let name = candidate.components(separatedBy: .controlCharacters)
+                .joined().trimmingCharacters(in: .whitespacesAndNewlines)
+            if !name.isEmpty { return name }
+        }
+        return RemoteService.defaultName
+    }
+
+    public var advertisingName: String {
+        Self.advertisingName(override: serviceName, computerName: MacHardware.computerName)
+    }
+
     public let system: MacControl
     private var readingStatus = false
     private let injector = KeyInjector()
@@ -114,8 +131,9 @@ public final class RemoteServer: NSObject, @unchecked Sendable {
     private var statusBeforeTrustFailure: Status?
 
     public init(
-        serviceName: String = RemoteService.defaultName,
-        keyStore: (any SecureKeyStore)? = nil
+        serviceName: String? = nil,
+        keyStore: (any SecureKeyStore)? = nil,
+        systemStore: (any SecureKeyStore)? = nil
     ) {
         self.serviceName = serviceName
         let namespace = RemoteService.isolated ? Bundle.main.bundleIdentifier : "com.altay.lazyremote"
@@ -123,7 +141,7 @@ public final class RemoteServer: NSObject, @unchecked Sendable {
         self.trust = PeerTrustStore(store: keyStore ?? KeychainSecureKeyStore(
             service: namespace + ".server.security"
         ))
-        self.system = MacControl(vault: KeychainSecureKeyStore(service: namespace + ".system.v1"))
+        self.system = MacControl(vault: systemStore ?? KeychainSecureKeyStore(service: namespace + ".system.v1"))
         super.init()
     }
 
@@ -201,7 +219,6 @@ public final class RemoteServer: NSObject, @unchecked Sendable {
     public func forget(_ id: UUID) {
         queue.async {
             self.deniedIDs.insert(id)
-            self.system.revokeUnlock(for: id)
             var affected = self.peers.values.filter { $0.trustedID == id || $0.pendingID == id }
             var deletionFailed = false
             do {
@@ -246,9 +263,10 @@ public final class RemoteServer: NSObject, @unchecked Sendable {
 
     public func forgetAll() {
         queue.async {
+            guard !self.resettingTrust else { return }
+            self.resettingTrust = true
             self.trustResetBlocked = true
             let affected = Array(self.peers.values)
-            self.system.revokeUnlock(for: nil)
             self.log.info("forgetAll revoking peers=\(affected.count)")
             for peer in affected { peer.closing = true }
             for peer in affected {
@@ -275,24 +293,33 @@ public final class RemoteServer: NSObject, @unchecked Sendable {
                 }
             }
             self.updateSpotlightPolling()
-            let result: TrustResetResult
-            do {
-                try self.trust.forgetAll()
-                self.deniedKeys.removeAll()
-                self.deniedIDs.removeAll()
-                self.trustResetBlocked = false
-                if let status = self.statusBeforeTrustFailure {
-                    self.report(status)
+            let removed = Result { try self.trust.forgetAll() }
+            // A running unlock rechecks this queue. Never block it waiting for the vault.
+            self.system.revokeUnlock { cleared in
+                self.queue.async {
+                    self.finishReset(removed.flatMap { cleared })
                 }
-                self.log.info("forgetAll succeeded")
-                result = .succeeded
-            } catch {
-                self.log.error("forgetAll failed; approvals blocked: \(RemoteLog.describe(error))")
-                result = .failed("Could not reset saved trust. Access is blocked for this run. Retry Forget All Devices; saved approvals may return after restarting the app.")
             }
-            self.reportDevices()
-            DispatchQueue.main.async { self.onTrustReset?(result) }
         }
+    }
+
+    private func finishReset(_ reset: Result<Void, Error>) {
+        resettingTrust = false
+        let result: TrustResetResult
+        switch reset {
+        case .success:
+            deniedKeys.removeAll()
+            deniedIDs.removeAll()
+            trustResetBlocked = false
+            if let status = statusBeforeTrustFailure { report(status) }
+            log.info("forgetAll succeeded")
+            result = .succeeded
+        case .failure(let error):
+            log.error("forgetAll failed; approvals blocked: \(RemoteLog.describe(error))")
+            result = .failed("Could not reset saved trust. Access is blocked for this run. Retry Forget All Devices; saved approvals may return after restarting the app.")
+        }
+        reportDevices()
+        DispatchQueue.main.async { self.onTrustReset?(result) }
     }
 
     private func publish() {
@@ -316,19 +343,23 @@ public final class RemoteServer: NSObject, @unchecked Sendable {
                                              value: Data([1]), permissions: .readable)
         let details = CBMutableCharacteristic(type: RemoteService.networkDetails, properties: .read,
                                               value: Data([1]), permissions: .readable)
+        let shortcuts = CBMutableCharacteristic(type: RemoteService.shortcutControls, properties: .read,
+                                                 value: Data([1]), permissions: .readable)
         let extendedDetails = CBMutableCharacteristic(type: RemoteService.extendedDetails, properties: .read,
                                                    value: Data([1]), permissions: .readable)
         let interactive = CBMutableCharacteristic(type: RemoteService.interactiveControls, properties: .read,
                                                    value: Data([1]), permissions: .readable)
         let hotspots = CBMutableCharacteristic(type: RemoteService.instantHotspot, properties: .read,
                                                value: Data([1]), permissions: .readable)
+        let hotspotProfiles = CBMutableCharacteristic(type: RemoteService.hotspotProfiles, properties: .read,
+                                                      value: Data([1]), permissions: .readable)
         let dismiss = CBMutableCharacteristic(type: RemoteService.siriDismiss, properties: .read,
                                               value: Data([1]), permissions: .readable)
         let siri = CBMutableCharacteristic(type: RemoteService.siriText, properties: .read,
                                              value: Data([1]), permissions: .readable)
         let preview = CBMutableCharacteristic(type: RemoteService.levelPreview, properties: .read,
                                                value: Data([1]), permissions: .readable)
-        service.characteristics = [control, input, marker, profileScan, native, details, extendedDetails, interactive, siri, preview, dismiss, hotspots]
+        service.characteristics = [control, input, marker, profileScan, native, details, extendedDetails, interactive, siri, preview, dismiss, hotspots, shortcuts, hotspotProfiles]
         self.control = control
         manager.removeAllServices()
         manager.add(service)
@@ -861,7 +892,7 @@ extension RemoteServer: CBPeripheralManagerDelegate {
         }
         peripheral.startAdvertising([
             CBAdvertisementDataServiceUUIDsKey: [RemoteService.uuid],
-            CBAdvertisementDataLocalNameKey: serviceName,
+            CBAdvertisementDataLocalNameKey: advertisingName,
         ])
     }
 

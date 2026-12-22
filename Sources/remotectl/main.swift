@@ -113,7 +113,7 @@ case "serve":
     server.onStatus = { status in
         switch status {
         case .advertising:
-            print("advertising over Bluetooth as \"\(RemoteService.defaultName)\"")
+            print("advertising over Bluetooth as \"\(server.advertisingName)\"")
         case .poweredOff:
             print("Bluetooth is off — turn it on to advertise")
         case .unauthorized:

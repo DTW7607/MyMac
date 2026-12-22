@@ -138,30 +138,4 @@ struct MacNetworkValue: TransientAppEntity {
         DisplayRepresentation(title: "\(wifiName)", subtitle: "\(signal) dBm")
     }
 }
-
-struct MacScanValue: TransientAppEntity {
-    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Nearby Networks"
-    @Property(title: "Network Names") var names: [String]
-    @Property(title: "Wi-Fi Networks") var networks: [MacNetworkValue]
-    @Property(title: "Partial List") var truncated: Bool
-    @Property(title: "Success") var success: Bool
-    @Property(title: "Status") var status: String
-    @Property(title: "Error Message") var error: String?
-
-    init() {}
-
-    init(_ result: MacResult) {
-        self.init()
-        names = result.networks?.map(\.ssid) ?? []
-        networks = result.networks?.map(MacNetworkValue.init) ?? []
-        truncated = result.truncated == true
-        success = result.succeeded
-        status = result.statusText
-        error = result.failure
-    }
-
-    var displayRepresentation: DisplayRepresentation {
-        DisplayRepresentation(title: "Nearby Networks", subtitle: "\(error ?? status)")
-    }
-}
 #endif

@@ -41,6 +41,7 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
     private var watchingSpotlight = false
     private var systemAvailable = false
     private var instantHotspot = false
+    private var hotspotProfiles = false
     private var nativeControls = false
     private var canReadNetworkDetails = false
     private var levelPreview = false
@@ -49,6 +50,7 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
     private var siriDismiss = false
     private var siriText = false
     private var interactiveControls = false
+    private var shortcutControls = false
     private var extendedDetails = false
     private var canScanProfiles = false
     private var ownKey: Data?
@@ -119,11 +121,15 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
     public func perform(_ action: MacAction) async -> MacResult {
         await withCheckedContinuation { continuation in
             queue.async {
+                if action == .unlock {
+                    UnlockDiagnostics.record("BLE request stage=\(self.stage) scope=\(self.scope) background=\(self.background) pending=\(self.pending != nil)")
+                }
                 guard self.stage == .ready else {
                     continuation.resume(returning: MacResult(.failed, "Mac is not connected."))
                     return
                 }
-                guard !self.parkedPhone, action.permitted(for: self.scope) else {
+                guard !self.parkedPhone, action.permitted(for: self.scope),
+                      !(self.background && action == .unlock) else {
                     continuation.resume(returning: .unauthorized)
                     return
                 }
@@ -131,9 +137,12 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
                 switch action {
                 case .displayControls where !self.interactiveControls:
                     request = self.extendedDetails ? .deviceStatus : .status
-                case .scanWiFi where !self.instantHotspot:
-                    request = self.canScanProfiles ? .scanKnown : .scan
-                case .joinHotspot where !self.instantHotspot,
+                case .scanWiFiProfiles, .scanWiFi:
+                    request = WiFiNetworks.scanAction(includeProfiles: action == .scanWiFiProfiles && self.hotspotProfiles,
+                                                      instant: self.instantHotspot, known: self.canScanProfiles)
+                case .detail where !self.shortcutControls, .toggleWiFi where !self.shortcutControls,
+                     .joinAndConfirm where !self.shortcutControls,
+                     .joinHotspot where !self.instantHotspot,
                      .openSiri where !self.siriText, .askSiri where !self.siriText,
                      .unlock where !self.interactiveControls, .brightness where !self.interactiveControls,
                      .artworkChanges where !self.interactiveControls:
@@ -171,13 +180,19 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
                     case .openSiri, .askSiri: self.siriActive = true
                     default: break
                     }
-                    self.pending = (id, { continuation.resume(returning: $0) })
+                    let unlocking = request == .unlock
+                    if unlocking { UnlockDiagnostics.record("BLE unlock queued") }
+                    self.pending = (id, { result in
+                        if unlocking { UnlockDiagnostics.record("BLE unlock result=\(result.status.rawValue)") }
+                        continuation.resume(returning: result)
+                    })
                     let sessionID = self.generation
                     // Only a Mac supporting cancellation can keep a slow provider request open.
                     let timeout: Int
                     if case .askSiri = request, self.siriDismiss { timeout = 45 } else { timeout = 20 }
                     self.queue.asyncAfter(deadline: .now() + .seconds(timeout)) {
                         guard self.generation == sessionID, self.pending?.id == id else { return }
+                        if unlocking { UnlockDiagnostics.record("BLE unlock receipt timeout") }
                         self.fail("No result received. Check the Mac before retrying.")
                     }
                     self.pump()
@@ -211,6 +226,7 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
         let id: UInt64
         let frames: [Data]
         let characteristic: CBCharacteristic
+        let unlocking: Bool
         let type: CBCharacteristicWriteType
         var index = 0
     }
@@ -610,7 +626,11 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
                 queuedFrames = frameBudget
                 queuedBytes = byteBudget
                 jobs.removeFirst()
-                record = WriteRecord(id: id, frames: frames, characteristic: characteristic, type: job.type)
+                let unlocking: Bool
+                if case .message(.request(_, .unlock)) = job.payload { unlocking = true }
+                else { unlocking = false }
+                record = WriteRecord(id: id, frames: frames, characteristic: characteristic,
+                                     unlocking: unlocking, type: job.type)
                 let generation = self.generation
                 queue.asyncAfter(deadline: .now() + 30) {
                     guard self.generation == generation, self.record?.id == id else { return }
@@ -621,6 +641,7 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
                 if current.type == .withoutResponse, !peripheral.canSendWriteWithoutResponse { return }
                 if current.type == .withResponse {
                     writeOutstanding = true
+                    if current.unlocking && current.index == 0 { UnlockDiagnostics.record("BLE unlock write started") }
                     peripheral.writeValue(current.frames[current.index], for: current.characteristic, type: .withResponse)
                     return
                 }
@@ -644,6 +665,7 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
         watchingSpotlight = false
         systemAvailable = false
         instantHotspot = false
+        hotspotProfiles = false
         nativeControls = false
         canReadNetworkDetails = false
         levelPreview = false
@@ -652,6 +674,7 @@ public final class RemoteClient: NSObject, @unchecked Sendable {
         siriDismiss = false
         siriText = false
         interactiveControls = false
+        shortcutControls = false
         extendedDetails = false
         canScanProfiles = false
         DispatchQueue.main.async { self.onPairingCode?(nil) }
@@ -933,7 +956,8 @@ extension RemoteClient: CBPeripheralDelegate {
             RemoteService.secureInputUUID, RemoteService.secureControlUUID, RemoteService.systemV1,
             RemoteService.profileScan, RemoteService.nativeControls, RemoteService.networkDetails,
             RemoteService.extendedDetails, RemoteService.interactiveControls, RemoteService.siriText,
-            RemoteService.levelPreview, RemoteService.siriDismiss, RemoteService.instantHotspot
+            RemoteService.levelPreview, RemoteService.siriDismiss, RemoteService.instantHotspot,
+            RemoteService.hotspotProfiles, RemoteService.shortcutControls
         ], for: service)
     }
 
@@ -955,6 +979,9 @@ extension RemoteClient: CBPeripheralDelegate {
         instantHotspot = service.characteristics?.contains {
             $0.uuid == RemoteService.instantHotspot && $0.properties.contains(.read)
         } == true
+        hotspotProfiles = service.characteristics?.contains {
+            $0.uuid == RemoteService.hotspotProfiles && $0.properties.contains(.read)
+        } == true
         nativeControls = service.characteristics?.contains {
             $0.uuid == RemoteService.nativeControls && $0.properties.contains(.read)
         } == true
@@ -969,6 +996,9 @@ extension RemoteClient: CBPeripheralDelegate {
         } == true
         interactiveControls = service.characteristics?.contains {
             $0.uuid == RemoteService.interactiveControls && $0.properties.contains(.read)
+        } == true
+        shortcutControls = service.characteristics?.contains {
+            $0.uuid == RemoteService.shortcutControls && $0.properties.contains(.read)
         } == true
         extendedDetails = service.characteristics?.contains {
             $0.uuid == RemoteService.extendedDetails && $0.properties.contains(.read)
@@ -1158,6 +1188,10 @@ extension RemoteClient: CBPeripheralDelegate {
               writeOutstanding, var current = record,
               current.type == .withResponse, characteristic === current.characteristic else { return }
         writeOutstanding = false
+        if current.unlocking {
+            if error != nil { UnlockDiagnostics.record("BLE unlock write failed") }
+            else if current.index + 1 == current.frames.count { UnlockDiagnostics.record("BLE unlock write acknowledged") }
+        }
         guard error == nil else {
             log.error("write failed control=\(characteristic === secureControl) stage=\(stage) error=\(RemoteLog.describe(error))")
             fail("Secure write failed. Reconnect to the Mac.")

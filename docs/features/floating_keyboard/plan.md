@@ -1,6 +1,6 @@
 # Floating Keyboard
 
-Status: shipped
+Status: shipped ([LazyRemote 2.2](../../releases/v2.2.0-beta.1.md)). MyMac replaced the floating tools with [native controls](../native_controls/plan.md) in `ee73d60`.
 
 ## Goal
 
@@ -85,4 +85,4 @@ issue found in manual QA. Minor bug (code wrong, plan right) goes to the develop
 
 ## Open questions
 
-- Decisions 4, 6, 7, 8 are the architect's recommendations, marked *Proposed*; confirm or change on approval.
+- The floating layout is historical. Track current keyboard and navigation checks in the native controls plan.

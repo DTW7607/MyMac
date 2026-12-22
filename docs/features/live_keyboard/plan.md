@@ -1,6 +1,6 @@
 # Live Keyboard
 
-Status: in progress
+Status: shipped ([LazyRemote 2.1](../../releases/v2.1.0-beta.1.md))
 
 ## Goal
 
@@ -67,8 +67,8 @@ Wire format changes: new tag 13 (confirm the next free tag in `docs/secure-proto
 
 - [x] Acceptance criteria verified by tests (UI-only and Mac-injection criteria need device QA)
 - [x] `swift test` passes
-- [ ] Both app targets build
-- [ ] Tester findings resolved with the developer
+- [x] Both app targets build
+- [x] Tester findings resolved with the developer
 - [x] Last QA round: every acceptance criterion passes on device, no open issues
 - [x] Marketer has reviewed the promo GIFs for this feature (keyboard.gif replaced with v5; other four known-stale, recorded in marketing-plan.md)
 
@@ -86,4 +86,4 @@ issue found in manual QA. Minor bug (code wrong, plan right) goes to the develop
 ## Open questions
 
 - Decisions 5-12 ("Proposed") were the architect's defaults, approved together with the plan.
-- Confirm the next free tag number in `docs/secure-protocol.md`.
+- Resolved: the [protocol](../../secure-protocol.md) assigns tag 13 to `textEdit` on the client input lane.

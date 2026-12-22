@@ -60,6 +60,31 @@ final class SystemControlTests: XCTestCase {
         XCTAssertEqual(RemoteService.serviceID(isolated: true), "7B97917D-AC8A-4C97-972E-F86859DF714E")
     }
 
+    func testShortcutControlsUseExistingEncryptedRequestFormat() throws {
+        let fields = MacDetail.allCases.map { MacAction.detail(field: $0) }
+        let join = MacAction.joinAndConfirm(ssid: "Forget", password: nil)
+        for action in fields + [.toggleWiFi, join, .joinAndConfirm(ssid: "Guest", password: "test")] {
+            XCTAssertTrue(action.permitted(for: .phone))
+            XCTAssertTrue(action.permitted(for: .automation))
+            if case .joinAndConfirm = action {
+                XCTAssertFalse(action.permitted(for: .watch))
+            } else {
+                XCTAssertTrue(action.permitted(for: .watch))
+            }
+            let message = SecureMessage.request(id: 7, action: action)
+            let wire = try message.encoded()
+            XCTAssertEqual(wire.first, 15)
+            XCTAssertEqual(try SecureMessage(wire: wire), message)
+        }
+        let legacy = try SecureMessage.request(id: 7, action: .wifi(enabled: false)).encoded()
+        XCTAssertEqual(String(decoding: legacy.dropFirst(9), as: UTF8.self), #"{"wifi":{"enabled":false}}"#)
+        for invalid in [MacAction.joinAndConfirm(ssid: "", password: nil),
+                        .joinAndConfirm(ssid: "Home", password: String(repeating: "x", count: 257))] {
+            XCTAssertThrowsError(try SecureMessage.request(id: 7, action: invalid).encoded())
+            XCTAssertThrowsError(try SecureMessage(wire: SecureMessage.encodePayload(15, invalid, id: 7)))
+        }
+    }
+
     func testProfileAwareScanIsOptIn() throws {
         var result = MacResult()
         result.networks = [NearbyNetwork(ssid: "Home", rssi: -51, security: "WPA2")]
@@ -70,8 +95,20 @@ final class SystemControlTests: XCTestCase {
         XCTAssertFalse(result.json.contains("password"))
     }
 
+    func testSavedHotspotMetadataIsOptInAndLegacyScanBytesAreUnchanged() throws {
+        let old = try SecureMessage.request(id: 1, action: .scanWiFi).encoded()
+        XCTAssertEqual(String(decoding: old.dropFirst(9), as: UTF8.self), #"{"scanWiFi":{}}"#)
+        var result = MacResult()
+        result.networks = [NearbyNetwork(ssid: "Phone", rssi: -51, security: "WPA2", known: true)]
+        XCTAssertFalse(result.json.contains("personalHotspot"))
+        result.networks = [NearbyNetwork(ssid: "Phone", rssi: -51, security: "WPA2", known: true, personalHotspot: true)]
+        let message = SecureMessage.result(id: 7, value: result)
+        XCTAssertEqual(try SecureMessage(wire: message.encoded()), message)
+        XCTAssertTrue(result.json.contains(#""personalHotspot":true"#))
+    }
+
     func testHotspotRequestsAreBoundedAndOnlyAvailableOnTheForegroundPhone() throws {
-        for action: MacAction in [.scanWiFi, .joinHotspot(name: "小明的 iPhone")] {
+        for action: MacAction in [.scanWiFi, .scanWiFiProfiles, .joinHotspot(name: "小明的 iPhone")] {
             XCTAssertTrue(action.permitted(for: .phone))
             XCTAssertFalse(action.permitted(for: .automation))
             XCTAssertFalse(action.permitted(for: .watch))
@@ -169,9 +206,21 @@ final class SystemControlTests: XCTestCase {
         }
     }
 
+    func testManualUnlockAndScreenReadAllowPairedDevicesOnly() throws {
+        for action: MacAction in [.displayControls, .unlock] {
+            XCTAssertTrue(action.permitted(for: .phone))
+            XCTAssertTrue(action.permitted(for: .watch))
+            XCTAssertFalse(action.permitted(for: .automation))
+            let message = SecureMessage.request(id: 1, action: action)
+            XCTAssertEqual(try SecureMessage(wire: message.encoded()), message)
+        }
+        let unlock = try SecureMessage.request(id: 1, action: .unlock).encoded()
+        XCTAssertEqual(String(decoding: unlock.dropFirst(9), as: UTF8.self), #"{"unlock":{}}"#)
+    }
+
     func testInteractiveControlsRequireForegroundPhoneAndBoundedValues() throws {
         let ids = [UUID(), UUID()]
-        for action: MacAction in [.displayControls, .unlock, .brightness(percent: 0), .brightness(percent: 100),
+        for action: MacAction in [.brightness(percent: 0), .brightness(percent: 100),
                                   .artworkChanges(ids: ids, known: [Data(), Data(repeating: 1, count: 12)])] {
             XCTAssertTrue(action.permitted(for: .phone))
             XCTAssertFalse(action.permitted(for: .automation))
@@ -185,8 +234,6 @@ final class SystemControlTests: XCTestCase {
                                   .artworkChanges(ids: [ids[0], ids[0]], known: [Data(), Data()])] {
             XCTAssertThrowsError(try SecureMessage.request(id: 1, action: action).encoded())
         }
-        let unlock = try SecureMessage.request(id: 1, action: .unlock).encoded()
-        XCTAssertEqual(String(decoding: unlock.dropFirst(9), as: UTF8.self), #"{"unlock":{}}"#)
     }
 
     func testCapabilities() {

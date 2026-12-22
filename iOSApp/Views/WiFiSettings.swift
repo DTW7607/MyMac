@@ -41,7 +41,7 @@ struct WiFiSettings: View {
                 }
                 .frame(minHeight: 56)
                 .listRowInsets(EdgeInsets(top: 0, leading: 14, bottom: 0, trailing: 20))
-                .disabled(!remote.connected || changingPower != nil || remote.cache?.state.wifi == nil)
+                .disabled(!remote.connected || changingPower != nil || joining != nil || remote.cache?.state.wifi == nil)
                 if let ssid = list.current {
                     networkRow(ssid, scan: list.details(for: ssid), current: true)
                 }
@@ -59,10 +59,13 @@ struct WiFiSettings: View {
                 Text(message).foregroundStyle(.secondary)
             }
             if enabled && remote.connected {
-                if !list.hotspots.isEmpty {
+                if !list.hotspots.isEmpty || !list.savedHotspots.isEmpty {
                     Section("Personal Hotspots") {
                         ForEach(list.hotspots, id: \.utf8Bytes) { name in
                             networkRow(name, scan: nil, hotspot: true)
+                        }
+                        ForEach(list.savedHotspots, id: \.ssid.utf8Bytes) { scan in
+                            networkRow(scan.ssid, scan: scan)
                         }
                     }
                 }
@@ -79,6 +82,7 @@ struct WiFiSettings: View {
                     }
                     Button("Other…") { editor = Editor(ssid: nil) }
                         .padding(.leading, 28)
+                        .disabled(joining != nil)
                 } header: {
                     HStack(spacing: 9) {
                         Text("Other Networks")
@@ -144,7 +148,7 @@ struct WiFiSettings: View {
                     Group {
                         if waiting { ProgressView().controlSize(.small) }
                         else if current { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(.tint) }
-                        else if hotspot { Image(systemName: "personalhotspot").foregroundStyle(.tint) }
+                        else if hotspot || scan?.personalHotspot == true { Image(systemName: "personalhotspot").foregroundStyle(.tint) }
                         else { Color.clear }
                     }.frame(width: 18, height: 20).accessibilityHidden(true)
                     Text(verbatim: ssid).foregroundStyle(.primary).privateInBackground()
@@ -161,7 +165,7 @@ struct WiFiSettings: View {
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(current ? .isSelected : [])
-            .disabled(joining != nil && !current)
+            .disabled(joining != nil || changingPower != nil)
             .accessibilityValue(waiting ? Text("Joining…") : Text(""))
             if !hotspot {
                 Button { detail = info } label: {
@@ -170,6 +174,7 @@ struct WiFiSettings: View {
                 }
                 .padding(.horizontal, -8)
                 .buttonStyle(.borderless)
+                .disabled(joining != nil)
                 .accessibilityLabel("Network details for \(ssid)")
             }
         }
@@ -205,7 +210,7 @@ struct WiFiSettings: View {
     }
 
     private func connect(_ ssid: String, scan: NearbyNetwork?, hotspot: Bool = false) {
-        guard remote.connected, joining == nil else { return }
+        guard remote.connected, joining == nil, changingPower == nil else { return }
         let action: MacAction
         if hotspot {
             action = .joinHotspot(name: ssid)
@@ -259,7 +264,7 @@ struct WiFiSettings: View {
         let id = UUID()
         scanID = id
         defer { if scanID == id { scanID = nil } }
-        let result = await remote.request(.scanWiFi)
+        let result = await remote.request(.scanWiFiProfiles)
         guard scanID == id, remote.connected, enabled, !Task.isCancelled else { return }
         results.update(result)
     }

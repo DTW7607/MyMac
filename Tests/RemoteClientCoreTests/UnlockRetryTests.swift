@@ -64,12 +64,29 @@ final class UnlockRetryTests: XCTestCase {
         XCTAssertEqual(scenario.calls, [.unlock, .displayControls])
     }
 
-    func testRevokedGrantOrUnverifiedLockPreventsRetry() async {
+    func testPreflightRequiresFreshEnabledSettingAndLockedScreen() {
+        var state = MacResult()
+        state.canUnlock = true
+        XCTAssertEqual(UnlockRetry.preflight(state)?.status, .failed)
+        state.screen = ScreenStatus(locked: false, displayOn: true)
+        XCTAssertEqual(UnlockRetry.preflight(state)?.reason, "Mac is not locked.")
+        state.screen = ScreenStatus(locked: true, displayOn: false)
+        XCTAssertNil(UnlockRetry.preflight(state))
+        state.canUnlock = false
+        XCTAssertEqual(UnlockRetry.preflight(state)?.reason, "Set up Remote Unlock in MyMac Settings on your Mac.")
+        state.canUnlock = nil
+        XCTAssertEqual(UnlockRetry.preflight(state)?.reason, "Update MyMac on both devices to use a secure connection.")
+        state.reason = "Keychain access failed. Check the Mac."
+        XCTAssertEqual(UnlockRetry.preflight(state)?.reason, state.reason)
+        XCTAssertEqual(UnlockRetry.preflight(.disconnected), .disconnected)
+    }
+
+    func testDisabledSettingOrUnverifiedLockPreventsRetry() async {
         for unknown in [false, true] {
             let scenario = Scenario()
             if unknown { scenario.locked = nil } else { scenario.granted = false }
             let result = await scenario.run(cooldown)
-            XCTAssertEqual(result, .unauthorized)
+            XCTAssertEqual(result?.status, unknown ? .failed : .denied)
             XCTAssertEqual(scenario.unlockCount, 1)
         }
     }

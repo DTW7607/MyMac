@@ -1,4 +1,3 @@
-import LocalAuthentication
 import RemoteClientCore
 import RemoteProtocol
 import SwiftUI
@@ -30,16 +29,12 @@ struct RootView: View {
     let model: RemoteViewModel
     private let remote = SystemController.shared
     @State private var path: [SettingsItem] = []
-    @State private var notice: String?
     @State private var overlay: SettingsItem?
     @State private var siri = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var phase
-    @State private var screenTask: Task<Void, Never>?
-    @State private var showScreenProgress = false
-    @State private var authenticating = false
-    @State private var lastUnlock: ContinuousClock.Instant?
-    private var locking: Bool { screenTask != nil }
+    @State private var screenControl = ScreenControl()
+    private var locking: Bool { screenControl.busy }
     @ScaledMetric(relativeTo: .body) private var tile: CGFloat = 28
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -99,7 +94,6 @@ struct RootView: View {
             .navigationTitle("MyMac")
             .navigationBarTitleDisplayMode(.inline)
             .onDisappear {
-                screenTask?.cancel()
                 remote.editVolume(false)
                 remote.editBrightness(false)
             }
@@ -143,9 +137,7 @@ struct RootView: View {
                 case .keyboard, .spotlight, .brightness, .volume: EmptyView()
                 }
             }
-            .alert("Screen Control", isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
-                Button("OK") { notice = nil }
-            } message: { Text(notice ?? "") }
+            .modifier(ScreenControlEvents(control: screenControl))
         }
         .allowsHitTesting(overlay == nil)
         .accessibilityHidden(overlay != nil)
@@ -158,16 +150,9 @@ struct RootView: View {
             }
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: overlay)
-        .onChange(of: phase) {
-            if phase == .background || (phase == .inactive && !authenticating) {
-                screenTask?.cancel()
-            }
-        }
-        .onChange(of: remote.session) {
-            screenTask?.cancel()
-            lastUnlock = nil
-            overlay = nil
-        }
+        .onChange(of: remote.session) { overlay = nil }
+        .onChange(of: path) { if !path.isEmpty { screenControl.cancel() } }
+        .onChange(of: siri) { if siri { screenControl.cancel() } }
         .task(id: siri && remote.connected && phase == .active ? remote.session : nil) {
             if siri && remote.connected && phase == .active && remote.recovery.mac != nil {
                 await remote.refreshDisplay()
@@ -193,9 +178,12 @@ struct RootView: View {
     private var locked: Bool { remote.screen?.locked == true }
 
     private var lockButton: some View {
-        Button { changeLock(unlock: locked) } label: {
+        Button {
+            guard let locked = remote.screen?.locked else { return }
+            screenControl.changeLock(unlock: locked)
+        } label: {
             ZStack {
-                if showScreenProgress {
+                if screenControl.showProgress {
                     ProgressView()
                 } else {
                     Image(systemName: locked ? "lock.fill" : "lock.open.fill")
@@ -216,84 +204,6 @@ struct RootView: View {
     private func row(_ item: SettingsItem) -> some View {
         NavigationLink(value: item) { label(item) }
             .disabled(item != .device && !remote.connected)
-    }
-
-    private func changeLock(unlock: Bool) {
-        guard remote.connected, !locking, remote.screen?.locked == unlock else { return }
-        let session = remote.session
-        screenTask = Task {
-            defer { screenTask = nil }
-            if unlock {
-                guard remote.canUnlock else {
-                    notice = String(localized: "Enable this iPhone under Remote Unlock in MyMac Settings on your Mac.")
-                    return
-                }
-                authenticating = true
-                defer { authenticating = false }
-                do {
-                    let reason = String(localized: "Unlock the paired Mac")
-                    guard try await LAContext().evaluatePolicy(.deviceOwnerAuthentication,
-                                                               localizedReason: reason) else { return }
-                    // Face ID can finish before the scene becomes active again.
-                    for _ in 0..<20 {
-                        guard phase == .inactive, !Task.isCancelled else { break }
-                        try? await Task.sleep(for: .milliseconds(50))
-                    }
-                } catch {
-                    if let failure = error as? LAError, [.userCancel, .systemCancel, .appCancel].contains(failure.code) { return }
-                    notice = error.localizedDescription
-                    return
-                }
-            }
-            guard !Task.isCancelled, session == remote.session, remote.connected,
-                  remote.screen?.locked == unlock else { return }
-            let indicator = Task {
-                do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
-                guard !Task.isCancelled else { return }
-                showScreenProgress = true
-            }
-            defer {
-                indicator.cancel()
-                showScreenProgress = false
-            }
-
-            let reply = unlock ? await requestUnlock(session: session) : await remote.requestFromUI(.lock)
-            guard let result = reply, !Task.isCancelled, session == remote.session, remote.connected else { return }
-            // Publish the confirmed state before removing the spinner in the same UI update.
-            if unlock && result.status == .completed {
-                remote.recordConfirmedUnlock()
-                return
-            }
-
-            // Lock acknowledges dispatch only. Keep showing progress until the Mac
-            // reports the change, without sending another lock command.
-            let lockingMac = !unlock && result.status == .sent
-            let deadline = ContinuousClock.now + .seconds(2)
-            while true {
-                await remote.refreshDisplay()
-                guard !Task.isCancelled, session == remote.session, remote.connected else { return }
-                guard lockingMac, remote.screen?.locked != true, ContinuousClock.now < deadline else { break }
-                do { try await Task.sleep(for: .milliseconds(200)) } catch { return }
-            }
-            if !lockingMac && !(unlock && remote.screen?.locked == false) {
-                notice = localizedMessage(result.summary)
-            }
-        }
-    }
-
-    private func requestUnlock(session: UUID) async -> MacResult? {
-        await UnlockRetry.perform(
-            lastConfirmed: lastUnlock,
-            isCurrent: { session == remote.session && remote.connected && remote.canUnlock &&
-                phase == .active && path.isEmpty && !siri },
-            request: { action in
-                let reply = await remote.requestFromUI(action)
-                if action == .unlock, reply.status == .completed, session == remote.session {
-                    lastUnlock = .now
-                }
-                return reply
-            }
-        )
     }
 
     private var brightnessSlider: some View {

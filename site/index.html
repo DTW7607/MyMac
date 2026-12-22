@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Control your Mac from your iPhone or Apple Watch. Arrow keys, trackpad and keyboard, over Bluetooth.">
-  <title>MyMac - iPhone remote for Mac</title>
+  <title>MyMac – Control your Mac from iPhone and Apple Watch</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@300;400;500&amp;family=Geist+Mono:wght@400&amp;display=swap" rel="stylesheet">
@@ -47,7 +47,8 @@
     .mac-download small { font-size: 11px; letter-spacing: .02em; color: #a1a1a6; }
     .hero .frame { margin: 110px auto 0; max-width: 1100px; }
     .frame { overflow: hidden; min-width: 0; }
-    .frame img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+    .frame img { display: block; width: 100%; height: auto; }
+    .demo-note { margin: 24px auto 0; color: rgba(242,239,233,.66); font-size: 15px; }
 
     #features { padding-top: 200px; display: flex; flex-direction: column; gap: 180px; }
     .feature { display: flex; flex-wrap: wrap; align-items: center; gap: 64px; }
@@ -122,14 +123,14 @@
   <main>
     <section id="top" class="wrap hero">
       <h1>Control Your Mac,<br><em>from the couch.</em></h1>
-      <p class="lead">Control your Mac from your iPhone or Apple Watch.</p>
+      <p class="lead">Adjust volume, lock your Mac or run a shortcut from your iPhone or Apple Watch over Bluetooth.</p>
       <div class="downloads">
         <a class="mac-download" href="https://github.com/DTW7607/MyMac#readme"><span><strong>Build MyMac</strong><small>Source on GitHub</small></span></a>
       </div>
-      <p>These demos show the original LazyRemote interface.</p>
       <div class="frame">
-        <img src="readme-gifs/floating-remote.gif" width="960" height="540" alt="The remote controls video playback on a Mac" decoding="async">
+        <img src="mymac-cover.png" width="2560" height="1256" alt="MyMac on iPhone showing controls, status widgets and shortcuts with sample data">
       </div>
+      <p class="demo-note">The gesture demos below show the original LazyRemote interface.</p>
     </section>
 
     <section id="features" class="wrap">
@@ -155,7 +156,7 @@
         <div class="text">
           <div class="eyebrow">03</div>
           <h2>Gestures</h2>
-          <p>Scroll with two fingers. Double-tap with two fingers to right-click.</p>
+          <p>Scroll with two fingers. Tap once with two fingers to right-click.</p>
         </div>
         <div class="frame"><img src="readme-gifs/trackpad-gestures.gif" width="960" height="540" alt="Two-finger scrolling" loading="lazy" decoding="async"></div>
       </article>
@@ -183,7 +184,7 @@
       <div>
         <section>
           <h3>Simple</h3>
-          <p>Simple bluetooth connection, no accounts, no AI assistants, nothing.</p>
+          <p>Pair over Bluetooth. Your watch can connect directly, even without your phone nearby.</p>
         </section>
         <section>
           <h3>Private</h3>
@@ -204,17 +205,17 @@
       <div class="body support-body">
         <div>
           <h3 class="group">Install</h3>
-          <p>Follow the <a class="underline" href="https://github.com/DTW7607/MyMac#readme">build guide</a> to run the Mac, iPhone and Apple Watch apps from the same checkout.</p>
+          <p>Follow the <a class="underline" href="https://github.com/DTW7607/MyMac/blob/main/docs/guide.md#architecture-and-builds">build guide</a> to run the Mac, iPhone and Apple Watch apps from the same checkout. Minimum versions are macOS 14, iOS 17 and watchOS 10.</p>
         </div>
 
         <div>
           <h3 class="group">Connect</h3>
           <ol>
-            <li><span>Open MyMac on your Mac and allow Bluetooth.</span></li>
-            <li><span>Click the MyMac icon in the menu bar, select Permissions…, and turn MyMac on.</span></li>
+            <li><span>Open MyMac on your Mac, allow Bluetooth and turn on Allow Remote Control in the menu bar.</span></li>
+            <li><span>For keyboard and trackpad control, choose Settings… → Permissions from the MyMac menu and enable Accessibility for MyMac in System Settings.</span></li>
             <li><span>Open MyMac on your iPhone and allow Bluetooth.</span></li>
-            <li><span>On your Mac, check the pairing code and access scope before approving each device.</span></li>
-            <li><span>A green dot next to your Mac's name means you are connected.</span></li>
+            <li><span>Compare the 10-digit codes on both devices. Choose Allow on your Mac only if the codes match and you trust the device with all current and future Mac shortcuts.</span></li>
+            <li><span>Tap the Mac name on your iPhone to check the Bluetooth connection. Pair your Apple Watch separately.</span></li>
           </ol>
         </div>
 
@@ -231,7 +232,7 @@
             </details>
             <details>
               <summary>The connection is refused after reinstalling</summary>
-              <p>For security, MyMac refuses a device whose identity has changed. On the iPhone, select Forget Mac under the Mac name. On the Mac, select Remove next to the iPhone in the menu bar. Then pair again.</p>
+              <p>If an identity change is unexpected, stop and verify the devices. After a known reset, open MyMac → Settings… → General → Paired Devices on the Mac and remove the old phone entry. On the iPhone, tap the Mac name and choose Forget Mac. Compare codes when pairing again.</p>
             </details>
           </div>
           <p class="stuck">Still stuck? <a class="underline" href="https://github.com/DTW7607/MyMac">View the guide on GitHub</a>.</p>
@@ -245,7 +246,8 @@
         <h2>On your devices</h2>
       </div>
       <div class="body privacy-body">
-        <p>MyMac uses Bluetooth to send encrypted controls. Your devices retain pairing information and cache recent status for widgets.</p>
+        <p>Nearby devices can see your Mac’s computer name before pairing. MyMac encrypts controls over Bluetooth and stores pairing information locally. Widgets can show the last known status while disconnected.</p>
+        <p>Remote Unlock is off by default. Enabling it lets every paired iPhone and Apple Watch request an unlock after local authentication.</p>
         <p>Review shortcuts and scripts before granting access. They can interact with apps and network services.</p>
         <p><a class="underline" href="https://github.com/DTW7607/MyMac/blob/main/PRIVACY.md">Data and permissions</a></p>
       </div>

@@ -48,14 +48,9 @@ private struct DevelopmentPairing: View {
                 Label(model.statusText, systemImage: "desktopcomputer")
                     .font(.headline)
                 Spacer()
-                Toggle("Enabled", isOn: $model.isEnabled).toggleStyle(.switch)
+                Toggle("Allow Remote Control", isOn: $model.isEnabled).toggleStyle(.switch)
             }
-            Text(model.clientText).foregroundStyle(.secondary)
             Divider()
-            if model.pendingDevices.isEmpty && model.approvedDevices.isEmpty {
-                Text("Open MyMac on your iPhone or Apple Watch to pair.")
-                    .fixedSize(horizontal: false, vertical: true)
-            }
             ForEach(model.pendingDevices) { device in
                 if let code = device.code, let scope = device.scope {
                     Text("Match this code on \(device.name) before allowing access.")
@@ -65,6 +60,8 @@ private struct DevelopmentPairing: View {
                          : String(localized: "Allows input, Wi-Fi and all current and future Mac shortcuts, even when the phone is locked."))
                         .font(.callout).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+                    Text("Can also unlock this Mac when Remote Unlock is enabled.")
+                        .font(.callout).foregroundStyle(.secondary)
                     Button("Allow \(device.name) (\(device.shortID))") {
                         model.approve(device)
                     }
@@ -82,7 +79,6 @@ private struct DevelopmentPairing: View {
             }
             Divider()
             HStack {
-                Button("Permissions…") { model.permissions.show() }
                 Button("Settings…") { model.openSettings() }
                 Spacer()
                 Button("Quit MyMac") { NSApp.terminate(nil) }

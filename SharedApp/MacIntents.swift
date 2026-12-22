@@ -2,13 +2,15 @@ import AppIntents
 import Foundation
 import RemoteProtocol
 
-private func runOnMac(_ action: MacAction) async -> MacResult {
+func runOnMac(_ action: MacAction) async -> MacResult {
     var result = await SystemController.shared.request(action)
     result.reason = result.reason.map(localizedMessage)
     return result
 }
 
+// Retain the structured result for saved workflows that bind its properties.
 struct ReadMacStatus: AppIntent {
+    static let isDiscoverable = false
     static let title: LocalizedStringResource = "Get Mac Status"
     static let description = IntentDescription(
         "Gets your Mac’s screen lock, display, Wi-Fi, volume and battery status.",
@@ -59,20 +61,35 @@ struct SetMacVolume: AppIntent {
     }
 }
 
+enum MacWiFiMode: String, AppEnum {
+    case set, toggle
+
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Wi-Fi Mode"
+    static let caseDisplayRepresentations: [Self: DisplayRepresentation] = [
+        .set: "Turn On or Off", .toggle: "Toggle"
+    ]
+}
+
 struct SetMacWiFi: AppIntent {
     static let title: LocalizedStringResource = "Set Mac Wi-Fi"
     static let description = IntentDescription(
-        "Turns Wi-Fi on or off on your Mac.", categoryName: "Wi-Fi",
+        "Turns Wi-Fi on, turns it off or toggles it on your Mac.", categoryName: "Wi-Fi",
         searchKeywords: ["Network"], resultValueName: "Wi-Fi Result")
+    @Parameter(title: "Wi-Fi Mode", default: .set)
+    var mode: MacWiFiMode
     @Parameter(title: "Wi-Fi", default: true, displayName: .init(true: "Turn On", false: "Turn Off"))
     var enabled: Bool
 
     static var parameterSummary: some ParameterSummary {
-        Summary("\(\.$enabled) Wi-Fi on Mac")
+        When(\.$mode, .equalTo, MacWiFiMode.toggle) {
+            Summary("\(\.$mode) Wi-Fi on Mac")
+        } otherwise: {
+            Summary("\(\.$enabled) Wi-Fi on Mac") { \.$mode }
+        }
     }
 
     func perform() async throws -> some IntentResult & ReturnsValue<MacWiFiValue> {
-        .result(value: MacWiFiValue(await runOnMac(.wifi(enabled: enabled))))
+        .result(value: MacWiFiValue(await runOnMac(mode == .toggle ? .toggleWiFi : .wifi(enabled: enabled))))
     }
 }
 
@@ -150,8 +167,16 @@ struct ScanMacNetworks: AppIntent {
         "Finds nearby Wi-Fi networks and identifies those your Mac knows.",
         categoryName: "Wi-Fi", searchKeywords: ["Network", "Hotspot"], resultValueName: "Nearby Networks")
 
-    func perform() async throws -> some IntentResult & ReturnsValue<MacScanValue> {
-        .result(value: MacScanValue(await runOnMac(.scanKnown)))
+    func perform() async throws -> some IntentResult & ReturnsValue<[MacNetworkValue]> & ProvidesDialog {
+        let result = await runOnMac(.scanKnown)
+        guard result.status == .completed, let networks = result.networks else {
+            return .result(value: [], dialog: "\(result.summary)")
+        }
+        let values = networks.map(MacNetworkValue.init)
+        let message = result.truncated == true
+            ? String(localized: "Showing the \(values.count) strongest networks.")
+            : String(localized: "Networks found: \(values.count)")
+        return .result(value: values, dialog: "\(message)")
     }
 }
 
@@ -171,9 +196,7 @@ struct ConnectMacNetwork: AppIntent {
     }
 
     func perform() async throws -> some IntentResult & ReturnsValue<MacWiFiValue> {
-        let action: MacAction = if let password, !password.isEmpty {
-            .join(ssid: ssid, password: password)
-        } else { .joinAutomatic(ssid: ssid) }
+        let action = MacAction.joinAndConfirm(ssid: ssid, password: password?.isEmpty == false ? password : nil)
         return .result(value: MacWiFiValue(await runOnMac(action)))
     }
 }
@@ -181,9 +204,9 @@ struct ConnectMacNetwork: AppIntent {
 
 struct RemoteShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
-        AppShortcut(intent: ReadMacStatus(), phrases: [
-            "Check my Mac with \(.applicationName)", "Get Mac status with \(.applicationName)"
-        ], shortTitle: "Get Mac Status", systemImageName: "desktopcomputer")
+        AppShortcut(intent: GetMacDetails(), phrases: [
+            "Get Mac details with \(.applicationName)", "Get Mac \(\.$detail) with \(.applicationName)"
+        ], shortTitle: "Get Details of Mac", systemImageName: "desktopcomputer")
         AppShortcut(intent: LockMac(), phrases: [
             "Lock my Mac with \(.applicationName)", "Lock my Mac screen with \(.applicationName)"
         ], shortTitle: "Lock Mac", systemImageName: "lock")

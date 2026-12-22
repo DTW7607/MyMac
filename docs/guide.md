@@ -17,17 +17,19 @@ shortcuts and its authorized scripts while locked after the first unlock followi
   more than 10 points before a hold cancels the press. Hold an arrow, Space,
   brightness or volume for 350 ms to begin holding or repeating it. Open the
   Mac row for connection settings.
-  On Mac, click the menu bar icon and select **Open MyMac Settings…**
-  for permissions, Shortcuts and device-specific scripts. The isolated build uses a laptop
+  On Mac, click the menu bar icon to check the connection, approve a pairing
+  request or turn **Allow Remote Control** on or off. Choose **Settings…**
+  (⌘,) to manage devices and Launch at Login under **General**.
+  The isolated build uses a laptop
   and phone icon. Expand hidden menu bar items or reopen the running app in
   Finder to bring its settings window forward.
 - Switching away from the phone app leaves an approved BLE session subscribed
   to status updates. Input stops. A background shortcut that needs to send a
   command connects with its automation credential. Returning after a link
   loss, process termination or a change of identity requires a fresh handshake.
-- Open **Permissions…** on the Mac. Check the app path if you have multiple
-  builds. Bluetooth connects devices. Accessibility enables locking, keyboard,
-  trackpad, media keys and Spotlight. Choose **Request Access** under
+- Open **Settings… → Permissions** on the Mac. If you have multiple
+  builds, check the app path under **Troubleshooting**. Bluetooth connects devices. Accessibility enables locking, keyboard,
+  trackpad, media keys and Spotlight. For Wi-Fi controls, choose **Request Access** under
   **Wi-Fi & Location** to see network names and scan. If previously denied,
   enable this copy in System Settings → Privacy & Security → Location Services.
 - Automation is optional. For a script that controls another app, launch the
@@ -64,21 +66,28 @@ shortcuts and its authorized scripts while locked after the first unlock followi
   Tap a card to run it immediately without input.
   Tap its ellipsis for optional text or JSON and an explicit Run button.
 - Remote Unlock is off by default. On the Mac, go to **MyMac Settings →
-  Remote Unlock**, select the paired phone and enter the Mac login password
-  locally. Grant Accessibility access. Tap the closed padlock at the bottom
-  of the home screen and authenticate to unlock. Tap the open padlock to
-  lock immediately. The Mac needs to be awake and at the same user’s login
+  Remote Unlock**, enter the Mac login password locally and grant Accessibility
+  access. This enables manual unlock for **all current and future paired
+  iPhones and Apple Watches**, including when upgrading a Mac previously
+  configured for one phone. Remove any untrusted devices before upgrading.
+  Tap the closed padlock on iPhone or **Unlock Screen** on Apple Watch and
+  authenticate on that device. Tap the open padlock on iPhone to lock
+  immediately. The Mac needs to be awake and at the same user’s login
   screen with a secure password field. If the field cannot be identified,
-  sign in locally. To remove the grant, choose **Disable and Delete Password**
-  in the same settings section.
+  sign in locally. Removing one device leaves the others enabled. **Disable
+  and Delete Password** and **Forget All Devices** both clear the saved password.
 - Open **Wi-Fi** to scan nearby networks from the Mac. While the page is
   active it checks again every 15 seconds when idle. A checkmark indicates
   the current network. **Known Networks** shows nearby networks that match
   macOS profiles. Tap one to use its saved connection. Open networks join
   directly. The phone asks for a password for a new secured network.
-  **Personal Hotspots** lists devices discovered by the Mac through Instant
-  Hotspot. Tap a device to wake its hotspot and submit one join. Pull down
-  to refresh. The Mac handles the switch and any connection failures.
+  **Personal Hotspots** includes devices discovered through Instant Hotspot
+  and visible networks that macOS identifies as saved personal hotspots.
+  Tapping a discovered device wakes it. A saved-only hotspot uses its saved
+  Wi-Fi connection and must already be broadcasting. Pull down to refresh.
+  During a switch the Mac waits for two seconds of stable association before
+  reporting success. Only one device can change Mac Wi-Fi at a time. If the
+  result is unconfirmed, check the current network before trying again.
   MyMac never automatically reconnects to the previous network. Use
   **Other…** to enter a name manually.
   Tap the info button for read-only network details. On the connected
@@ -86,46 +95,48 @@ shortcuts and its authorized scripts while locked after the first unlock followi
   Manage saved networks in macOS System Settings. MyMac no longer
   reads or updates its old preset store. Existing data is left untouched.
 - Add **Mac Status** to the iPhone home screen or a rectangular watch face
-  slot. Each device caches its own last reading. The phone widget shows
-  volume and battery rings. The green dot next to the Mac name requires a
-  connected session and a snapshot less than six minutes old. A disconnect
-  clears the dot and leaves the last values dimmed. Bluetooth delivery and
-  WidgetKit refresh can be delayed. The watch keeps its timestamp.
-- On the watch, use lock, volume, Wi-Fi power, **Known Networks** or
+  slot. Each widget emphasizes the Wi-Fi name or power state and shows
+  battery and the last reported screen lock state. The medium phone widget
+  also names the Mac. The watch keeps the snapshot time. Lock state comes
+  from separate status reads and can be older than the network reading.
+  A lock request alone cannot confirm it. Each device caches its own
+  readings, and Bluetooth delivery and WidgetKit refresh can be delayed.
+- On the watch, use lock, unlock, volume, Wi-Fi power, **Known Networks** or
   **Actions** to run a shortcut or approved script without dynamic input.
   Scanning all networks and joining new networks require the phone.
 
 ### Build a shortcut
 
-In Shortcuts, search for **MyMac**. Volume and Wi-Fi controls use inline
-parameters. Expand the network or action card for an optional password or text
-input. Search for Mac shortcuts and approved scripts by name. The status and
-lock actions also provide short Siri responses. All actions return native
-Shortcuts variables. When upgrading from a JSON workflow, remove the dictionary
-conversion and select a property of the returned variable instead.
+In Shortcuts, search for **MyMac**. Update both apps for the new controls.
 
-Try **Get Mac Status**, then add **If**, tap the Mac Status variable and
-select **Battery Level**. Compare the number to 20. **Volume** and **Battery
-Level** are integers from 0 through 100. **Screen Locked**, **Display On** and **Wi-Fi Enabled** are Booleans and
-**Wi-Fi Name** is text. An unavailable reading is empty. A zero is a real value.
+- In **Get Details of Mac**, tap **Device Name** to select one detail.
+  The action returns the selected value as text. Volume, brightness and
+  battery use 0–100 without a percent sign. Use **Get Numbers from Input**
+  for numeric comparisons. Screen dimensions are in points. Boolean readings
+  use localized Yes or No. An unavailable value returns empty text. Saved
+  **Get Mac Status** actions retain their structured properties.
+- **Set Mac Volume** accepts 0–100. A positive level also clears keyboard
+  mute on the same output. Setting zero leaves the mute switch alone.
+- **Set Mac Wi-Fi** opens with **Turn On** or **Turn Off**. Expand the card
+  and change **Wi-Fi Mode** to **Toggle** to invert the Mac’s current power.
+- **Scan Wi-Fi Networks Near Mac** returns the nearby networks directly.
+  Connect **Choose from List** to the result, then pass the chosen item’s
+  **Wi-Fi Name** to **Connect Mac to Wi-Fi Network**. Each item also exposes
+  signal, security and known status. Replace old references to the enclosing
+  **Wi-Fi Networks** property. When the response is full, the strongest
+  networks are returned. Failure returns an empty list with a message.
+- Omit the password to use saved credentials or join an open network.
+  Expand the card to enter a password. Sharing the shortcut may share that
+  password. For Personal Hotspot, enable it on the phone first and wait
+  for the network to become visible. On an unlocked Mac with Accessibility,
+  saved networks use the same Wi-Fi menu selection as the app. Success
+  confirms association with the specified network. It does not guarantee
+  Internet access or captive portal sign-in. Check the Mac before retrying
+  an unknown result. MyMac never resubmits a join automatically.
 
-Every result has **Success**, **Status** and **Error Message** properties.
-On failure, the next step can display the error or continue the workflow.
-For **Lock Mac**, success means the lock request was sent. An unknown result
-requires checking the Mac before retrying. A system refusal to launch the
-intent or an OS termination can prevent any result from reaching Shortcuts.
-
-For Wi-Fi, start with **Set Mac Wi-Fi** enabled. Use **Scan Wi-Fi Networks
-Near Mac** and **Connect Mac to Wi-Fi Network**. Replace older preset actions
-with the network name. Omit the password to let the Mac determine the security
-type and use saved credentials. A password embedded in a shortcut may be shared
-with it. For Personal Hotspot, enable it on the phone first and wait for the
-SSID to be visible to the Mac. Build
-priorities, conditions and any fallback in Shortcuts. Use **Network Names** for a list
-of names or **Wi-Fi Networks** to access each network’s signal, security and
-known status. **Partial List** indicates that only the strongest networks fit.
-A sent join acknowledges submission. Check Mac Status for the current SSID. Captive portal login and enterprise authentication workflows
-are outside this implementation.
+Control and script actions expose **Success**, **Status** and **Error Message**.
+For **Lock Mac**, success means the lock request was sent. If the OS refuses
+to launch the intent or terminates it, Shortcuts may receive no result.
 
 ### Run a Mac shortcut or script
 
@@ -134,11 +145,12 @@ Mac. At launch the phone checks the catalog once after it connects. Opening
 **Shortcuts** checks for additions and removals about every two seconds.
 Artwork checks run between catalog requests, with a 15-second break after a full sweep. Leaving the page stops polling. It fetches missing icons first,
 then checks cached fingerprints in batches of four, including offscreen items.
-Only changed thumbnails are downloaded. In MyMac Settings on the Mac, select
+Only changed thumbnails are downloaded. In **Settings… → Permissions** on the Mac, select
 **Shortcuts Events** under **Automation** and request access to enable icons.
 The phone keeps cached icons or local symbols without this permission. macOS
 can still require confirmation or access to an app used by a shortcut.
-For local scripts, use **Authorize Script…** from the Mac menu bar and choose
+For local scripts, pair a device first. On the Mac, open
+**Settings… → Shortcuts & Scripts → Add Script…** and choose
 a device and a trusted zsh, Python 3 or AppleScript file. Grant input and
 output only as needed. Supply plain text or
 serialized JSON. Select **Output** to read the returned text directly. For a zsh round-trip test, a script containing just `cat` echoes
@@ -146,21 +158,21 @@ stdin. Input and output each allow 2 KiB including any newline, within the
 3,000-byte encoded message limit. Local execution times out after 12 seconds.
 Review actions carefully. They run as the Mac user, can have side effects
 after a disconnect, and should treat input as untrusted data. Changed script
-bytes require reauthorization. Shortcut IDs follow edits. Remove a device from the Mac's
-**Paired Devices** menu to revoke its access.
+bytes require reauthorization. Shortcut IDs follow edits. To revoke access, open
+**Settings… → General → Paired Devices** and click **Remove** next to the device.
 
 ## Reset Pairing
 
 To remove access for every phone and watch and pair again:
 
-1. On the Mac, open the MyMac menu and select **Forget All Devices…**.
+1. On the Mac, choose **Settings… → General → Forget All Devices…** from the MyMac menu.
 2. Confirm **Forget All Devices**. All saved device approvals are removed.
 3. On the iPhone, tap the Mac name and choose **Reconnect**. Reconnect the watch separately.
 4. On the Mac, compare codes and select **Allow** for each device you want to pair again. Reauthorize its scripts.
 
-The reset works even when **Enabled** is off. It preserves the Mac's identity,
-Enabled setting, Launch at Login preference, and Accessibility permission.
-Turn Enabled back on before reconnecting if it was off. The iPhone normally
+The reset works even when **Allow Remote Control** is off. It preserves the Mac's
+identity, remote control setting, Launch at Login preference and Accessibility permission.
+Turn **Allow Remote Control** back on before reconnecting if it was off. The iPhone normally
 does not need **Forget Mac**, because the Mac's identity has not changed.
 This resets MyMac approvals, not system Bluetooth bonds.
 
@@ -214,6 +226,13 @@ xcodebuild -project MyMac.xcodeproj -scheme MyMac-watchOS \
   -configuration Debug -destination 'generic/platform=watchOS Simulator' -derivedDataPath .build/dd -quiet build
 open .build/dd/Build/Products/Debug/MyMac.app
 ```
+
+For manual unlock, compare the `screen-control` category on both devices.
+The client logs authentication, activation, display recheck, BLE write and
+receipt stages. A BLE acknowledgement alone does not confirm an unlock.
+The isolated iPhone Debug build keeps up to 96 recent diagnostic entries
+under `Library/Caches/MyMac-unlock.log` in the app container. Events exclude
+credentials, device names, biometric data and request payloads.
 
 For intermittent BLE loss, compare the iPhone `client` and Mac `server` events
 under `com.altay.lazyremote` in Console. On the iPhone check the link duration,
@@ -289,8 +308,9 @@ and controlling multiple Macs simultaneously from one phone remain out of scope.
 
 ## Distribution
 
-The static site in `site/` uses the recordings from `readme-gifs/` via the Pages workflow.
-The recordings show the upstream interface. The fork currently links to source builds.
+The Pages workflow copies `docs/assets/mymac-cover.png` and the recordings from
+`readme-gifs/` into `site/`. The cover shows MyMac and the demos show the upstream
+interface. The site links to source builds.
 Use your own signing identities and provisioning profiles for distribution.
 `scripts/release-mac.sh` produces a signed and notarized `MyMac.dmg` with a configured notarytool profile.
 See the [release gates](secure-protocol.md#outstanding-release-gates) before distributing builds.

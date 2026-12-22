@@ -9,7 +9,11 @@ final class MacControlTests: XCTestCase, @unchecked Sendable {
     private final class Storage: SecureKeyStore {
         var values: [String: Data] = [:]
         var failWrites = false
-        func load(_ account: String) throws -> Data? { values[account] }
+        var failReads = false
+        func load(_ account: String) throws -> Data? {
+            if failReads { throw SecureError.keychain(-1) }
+            return values[account]
+        }
         func save(_ data: Data, account: String) throws {
             if failWrites { throw SecureError.keychain(-1) }
             values[account] = data
@@ -202,25 +206,51 @@ final class MacControlTests: XCTestCase, @unchecked Sendable {
         XCTAssertTrue(text.hasPrefix(long.output ?? ""))
     }
 
-    func testUnlockRequiresExplicitGrantAndRevocationRemovesLocalSecret() async throws {
+    func testUnlockSettingAppliesToEveryPairedDeviceAndRequiresLiveSession() async throws {
         let storage = Storage()
         let control = MacControl(vault: storage)
         let phone = UUID()
-        let disabled = await run(control, .unlock, device: phone)
-        XCTAssertEqual(disabled.status, .denied)
-        storage.values["screen-unlock.owner"] = Data(phone.uuidString.utf8)
+        let other = UUID()
         storage.values["screen-unlock.local"] = Data("fixture".utf8)
-        let other = await run(control, .unlock, device: UUID())
-        XCTAssertEqual(other.status, .denied)
-        let cancelled = await run(control, .unlock, device: phone, allowed: false)
-        XCTAssertEqual(cancelled.status, .denied)
-        control.revokeUnlock(for: UUID())
-        let saved = try await control.authorizedPhone()
-        XCTAssertEqual(saved, phone)
-        control.revokeUnlock(for: phone)
-        let removed = try await control.authorizedPhone()
-        XCTAssertNil(removed)
+        let disabled = await run(control, .unlock, device: phone)
+        XCTAssertEqual(disabled, .unauthorized)
+        let orphan = await run(control, .displayControls, device: other)
+        XCTAssertEqual(orphan.canUnlock, false)
+
+        for marker in [phone.uuidString, "paired-devices-v1"] {
+            storage.values["screen-unlock.owner"] = Data(marker.utf8)
+            for device in [phone, other] {
+                let status = await run(control, .displayControls, device: device)
+                XCTAssertEqual(status.canUnlock, true)
+                XCTAssertFalse(status.json.contains("fixture"))
+                XCTAssertFalse(status.json.contains(phone.uuidString))
+                let cancelled = await run(control, .unlock, device: device, allowed: false)
+                XCTAssertEqual(cancelled, .unauthorized)
+            }
+            let local = await control.local(.unlock)
+            XCTAssertEqual(local, .unauthorized)
+        }
+        try await control.configureUnlock(password: nil)
         XCTAssertTrue(storage.values.isEmpty)
+        let revoked = await run(control, .displayControls, device: other)
+        XCTAssertEqual(revoked.canUnlock, false)
+    }
+
+    func testInvalidOrUnreadableUnlockSettingDoesNotGrantAccess() async throws {
+        let storage = Storage()
+        let control = MacControl(vault: storage)
+        storage.values["screen-unlock.owner"] = Data("invalid".utf8)
+        for failReads in [false, true] {
+            storage.failReads = failReads
+            let status = await run(control, .displayControls, device: UUID())
+            XCTAssertNil(status.canUnlock)
+            XCTAssertNotNil(status.screen)
+            XCTAssertEqual(status.reason, failReads ? "Keychain access failed. Check the Mac."
+                : "Set up Remote Unlock again in MyMac on your Mac.")
+            let result = await run(control, .unlock, device: UUID())
+            XCTAssertEqual(result.status, .failed)
+        }
+        XCTAssertEqual(storage.values["screen-unlock.owner"], Data("invalid".utf8))
     }
 
     private final class FakeDevice: NSObject {
@@ -260,9 +290,128 @@ final class MacControlTests: XCTestCase, @unchecked Sendable {
     func testHotspotsCannotBeAccessedFromLocalOrBackgroundRequests() async {
         let control = MacControl(vault: Storage())
         let scan = await control.local(.scanWiFi)
+        let profiles = await control.local(.scanWiFiProfiles)
+        XCTAssertEqual(profiles, .unauthorized)
         let join = await control.local(.joinHotspot(name: "Test"))
         XCTAssertEqual(scan, .unauthorized)
         XCTAssertEqual(join, .unauthorized)
+    }
+
+    func testConcurrentJoinIsRejectedBeforeItCanQueueOnAnotherController() async {
+        let first = MacControl(vault: Storage())
+        let second = MacControl(vault: Storage())
+        let release = DispatchSemaphore(value: 0)
+        let entered = expectation(description: "First request entered its authorization check")
+        let finished = expectation(description: "First request released its reservation")
+        // Neither request is authorized to touch the radio, even if the gate regresses.
+        first.execute(.joinKnown(ssid: "First"), owner: nil, allowed: {
+            entered.fulfill()
+            _ = release.wait(timeout: .now() + 3)
+            return false
+        }) { result in
+            XCTAssertEqual(result, .unauthorized)
+            finished.fulfill()
+        }
+        await fulfillment(of: [entered], timeout: 2)
+        let result: MacResult = await withCheckedContinuation { continuation in
+            second.execute(.joinAutomatic(ssid: "Second"), owner: nil, allowed: { false }) {
+                continuation.resume(returning: $0)
+            }
+        }
+        release.signal()
+        await fulfillment(of: [finished], timeout: 2)
+        XCTAssertEqual(result, MacResult(.failed, "Another action is running."))
+        let after = await second.local(.joinHotspot(name: "No local activation"))
+        XCTAssertEqual(after, .unauthorized)
+    }
+
+    func testPositiveVolumeClearsKeyboardMuteOnlyWhenNeeded() {
+        var writes = 0
+        func adjust(_ target: Int, muted: Bool?, writable: Bool = true) -> Bool {
+            MacHardware.unmuteIfNeeded(percent: target, muted: { muted }) {
+                writes += 1
+                return writable
+            }
+        }
+        XCTAssertTrue(adjust(0, muted: true))
+        XCTAssertTrue(adjust(60, muted: false))
+        XCTAssertFalse(adjust(60, muted: nil))
+        XCTAssertEqual(writes, 0)
+        XCTAssertTrue(adjust(1, muted: true))
+        XCTAssertEqual(writes, 1)
+        XCTAssertFalse(adjust(100, muted: true, writable: false))
+        XCTAssertEqual(writes, 2)
+    }
+
+    func testWiFiToggleUsesLivePowerAndVerifiesReadback() {
+        var state = MacSnapshot()
+        state.wifi = true
+        var writes: [Bool] = []
+        func change(_ target: Bool?) -> MacResult {
+            MacHardware.changeWiFi(target, current: state.wifi == true, setPower: {
+                state.wifi = $0
+                writes.append($0)
+            }, snapshot: { state })
+        }
+        XCTAssertEqual(change(nil).snapshot?.wifi, false)
+        XCTAssertEqual(change(false).snapshot?.wifi, false)
+        XCTAssertEqual(change(nil).snapshot?.wifi, true)
+        XCTAssertEqual(writes, [false, true])
+        let failed = MacHardware.changeWiFi(nil, current: true, setPower: { _ in }, snapshot: { state })
+        XCTAssertEqual(failed.status, .unknown)
+    }
+
+    func testJoinReceiptWaitsForTargetAndRejectsStaleOrMissingAssociation() {
+        let target = Data("Forget".utf8)
+        var state = MacSnapshot()
+        state.wifi = true
+        var waits = 0
+        let result = MacHardware.confirmJoin(target: target, allowed: { true },
+            associated: { state.ssid == "Forget" }, snapshot: { state }) {
+                waits += 1
+                state.ssid = waits == 1 ? "Old" : "Forget"
+            }
+        XCTAssertEqual(waits, 12) // Two polls to find the target, then ten stable intervals.
+        XCTAssertEqual(result, MacResult(snapshot: state))
+        let lost = MacHardware.confirmJoin(target: target, allowed: { true },
+            associated: { false }, snapshot: { XCTFail("No association"); return state }, wait: {})
+        XCTAssertEqual(lost.status, .unknown)
+        XCTAssertNil(lost.snapshot)
+        let revoked = MacHardware.confirmJoin(target: target, allowed: { false },
+            associated: { true }, snapshot: { state }, wait: { XCTFail("Stop after revocation") })
+        XCTAssertEqual(revoked.status, .unknown)
+    }
+
+    func testJoinReceiptComparesSSIDBytesAndRechecksAssociation() {
+        var state = MacSnapshot()
+        state.ssid = "Café"
+        state.wifi = true
+        let wrongBytes = MacHardware.confirmJoin(target: Data("Cafe\u{301}".utf8), allowed: { true },
+            associated: { true }, snapshot: { state }, wait: {})
+        XCTAssertEqual(wrongBytes.status, .unknown)
+        var connected = true
+        let changed = MacHardware.confirmJoin(target: Data("Café".utf8), allowed: { true },
+            associated: { connected }, snapshot: { connected = false; return state }, wait: {})
+        XCTAssertEqual(changed.status, .unknown)
+    }
+
+    func testMacDetailOnlyReturnsRequestedValue() async throws {
+        let control = MacControl(vault: Storage())
+        for field in MacDetail.allCases {
+            let result = await control.local(.detail(field: field))
+            XCTAssertNil(result.snapshot)
+            XCTAssertNil(result.screen)
+            XCTAssertNil(result.canUnlock)
+            if [.model, .systemVersion, .build, .appearance].contains(field) {
+                XCTAssertEqual(result.status, .completed)
+            }
+            if result.status == .completed {
+                XCTAssertFalse(try XCTUnwrap(result.output).isEmpty)
+            } else {
+                XCTAssertEqual(result.status, .failed)
+                XCTAssertNil(result.output)
+            }
+        }
     }
 
     func testAutomaticWiFiUsesSystemCredentialsAndRejectsDowngrade() {

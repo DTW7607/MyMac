@@ -91,7 +91,23 @@ public final class RemoteServer: NSObject, @unchecked Sendable {
 
     private let queue = DispatchQueue(label: "remote.server")
     private let log = RemoteLog(category: "server")
-    private let serviceName: String
+    private let serviceName: String?
+
+    // Re-read on every publication, including a service restart after a rename.
+    static func advertisingName(override: String?, computerName: String?) -> String {
+        for candidate in [override, computerName] {
+            guard let candidate else { continue }
+            let name = candidate.components(separatedBy: .controlCharacters)
+                .joined().trimmingCharacters(in: .whitespacesAndNewlines)
+            if !name.isEmpty { return name }
+        }
+        return RemoteService.defaultName
+    }
+
+    public var advertisingName: String {
+        Self.advertisingName(override: serviceName, computerName: MacHardware.computerName)
+    }
+
     public let system: MacControl
     private var readingStatus = false
     private let injector = KeyInjector()
@@ -115,7 +131,7 @@ public final class RemoteServer: NSObject, @unchecked Sendable {
     private var statusBeforeTrustFailure: Status?
 
     public init(
-        serviceName: String = RemoteService.defaultName,
+        serviceName: String? = nil,
         keyStore: (any SecureKeyStore)? = nil,
         systemStore: (any SecureKeyStore)? = nil
     ) {
@@ -876,7 +892,7 @@ extension RemoteServer: CBPeripheralManagerDelegate {
         }
         peripheral.startAdvertising([
             CBAdvertisementDataServiceUUIDsKey: [RemoteService.uuid],
-            CBAdvertisementDataLocalNameKey: serviceName,
+            CBAdvertisementDataLocalNameKey: advertisingName,
         ])
     }
 

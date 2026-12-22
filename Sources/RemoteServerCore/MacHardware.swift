@@ -9,6 +9,8 @@ import RemoteProtocol
 import SystemConfiguration
 
 enum MacHardware {
+    static var computerName: String? { SCDynamicStoreCopyComputerName(nil, nil) as String? }
+
     /// A sample is an absolute target. Never queue relative keystrokes based
     /// on a previous sample or wait for an asynchronous audio readback here.
     @discardableResult static func preview(_ channel: SliderChannel, percent: Int) -> Int? {
@@ -68,7 +70,7 @@ enum MacHardware {
         let display = CGMainDisplayID()
         let value: String?
         switch field {
-        case .name: value = SCDynamicStoreCopyComputerName(nil, nil) as String?
+        case .name: value = computerName
         case .hostName: value = ProcessInfo.processInfo.hostName
         case .model: value = systemString("hw.model")
         case .systemVersion:

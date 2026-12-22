@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "site/**"
+      - "docs/assets/mymac-cover.png"
       - "readme-gifs/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
@@ -26,7 +27,11 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - run: mkdir -p site/readme-gifs && cp readme-gifs/*.gif site/readme-gifs/
+      - name: Include the MyMac cover and gesture demos
+        run: |
+          cp docs/assets/mymac-cover.png site/
+          mkdir -p site/readme-gifs
+          cp readme-gifs/*.gif site/readme-gifs/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

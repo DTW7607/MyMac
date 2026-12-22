@@ -308,8 +308,9 @@ and controlling multiple Macs simultaneously from one phone remain out of scope.
 
 ## Distribution
 
-The static site in `site/` uses the recordings from `readme-gifs/` via the Pages workflow.
-The recordings show the upstream interface. The fork currently links to source builds.
+The Pages workflow copies `docs/assets/mymac-cover.png` and the recordings from
+`readme-gifs/` into `site/`. The cover shows MyMac and the demos show the upstream
+interface. The site links to source builds.
 Use your own signing identities and provisioning profiles for distribution.
 `scripts/release-mac.sh` produces a signed and notarized `MyMac.dmg` with a configured notarytool profile.
 See the [release gates](secure-protocol.md#outstanding-release-gates) before distributing builds.
